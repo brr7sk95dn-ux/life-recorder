@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>Icon Generator</title></head>
+<body style="text-align:center;font-family:sans-serif;padding:20px">
+<h2>App Icon Generator</h2>
+<p>Open each size, right-click the image → Save As PNG</p>
+<canvas id="c192" width="192" height="192"></canvas><br><button onclick="download('c192','icon-192')">Save icon-192.png</button><br><br>
+<canvas id="c512" width="512" height="512"></canvas><br><button onclick="download('c512','icon-512')">Save icon-512.png</button>
+<script>
+function draw(id, sz) {
+  var c = document.getElementById(id);
+  var ctx = c.getContext('2d');
+  var r = sz * 0.22;
+  ctx.beginPath(); ctx.moveTo(sz, sz-r); ctx.arcTo(sz, sz, sz-r, sz, r);
+  ctx.arcTo(0, sz, 0, sz-r, r); ctx.arcTo(0, 0, sz-r, 0, r);
+  ctx.arcTo(sz, 0, sz, sz-r, r); ctx.closePath(); ctx.clip();
+  var g = ctx.createLinearGradient(0, 0, sz, sz);
+  g.addColorStop(0, '#007AFF'); g.addColorStop(1, '#5856D6');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, sz, sz);
+  ctx.fillStyle = 'white'; ctx.font = 'bold ' + (sz*0.5) + 'px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('生', sz/2, sz/2);
+}
+function download(id, name) {
+  var a = document.createElement('a');
+  a.download = name + '.png';
+  a.href = document.getElementById(id).toDataURL('image/png');
+  a.click();
+}
+draw('c192', 192); draw('c512', 512);
+</script></body></html>

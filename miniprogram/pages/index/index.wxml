@@ -1,0 +1,8 @@
+<web-view wx:if="{{!loadError}}" src="{{webUrl}}" bindmessage="onMessage" binderror="onError" bindload="onWebViewLoad">
+</web-view>
+<view wx:if="{{loadError}}" class="error-page">
+  <text class="error-icon">😕</text>
+  <text class="error-title">加载失败</text>
+  <text class="error-desc">请检查网络连接，或确认网页地址是否配置正确</text>
+  <button class="retry-btn" bindtap="retry">重新加载</button>
+</view>

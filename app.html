@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>生活记录管家</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="生活记录管家">
+<meta name="theme-color" content="#F2F2F7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+#loading-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:#F0F2F5;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:sans-serif}
+#loading-overlay .spinner{width:40px;height:40px;border:3px solid #E5E7EB;border-top:3px solid #6366F1;border-radius:50%;animation:spin 0.8s linear infinite;margin-bottom:16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading-overlay .msg{color:#6B7280;font-size:14px}
+#loading-overlay .err{color:#EF4444;font-size:13px;margin-top:8px;display:none}
+</style>
+<script>
+window._loadStatus = { react: false, reactDom: false, babel: false, app: false };
+window._appError = null;
+window.onerror = function(msg, url, line, col, error) {
+  window._appError = { msg: msg, line: line, col: col };
+  var el = document.getElementById('loading-overlay');
+  if (el) {
+    el.querySelector('.spinner').style.display = 'none';
+    el.querySelector('.msg').textContent = '应用错误';
+    var errEl = el.querySelector('.err');
+    errEl.style.display = 'block';
+    errEl.innerHTML = '❌ ' + String(msg).substring(0, 200) + '<br><small>行: ' + line + ' 列: ' + col + '</small>';
+  }
+  return true;
+};
+function checkAllLoaded() {
+  var s = window._loadStatus;
+  var el = document.getElementById('loading-overlay');
+  if (!el) return;
+  var msg = el.querySelector('.msg');
+  if (window._appError) return;
+  if (s.react && s.reactDom && s.babel) { msg.textContent = '正在编译应用...'; }
+  if (s.react && s.reactDom && s.babel && s.app) { el.style.display = 'none'; }
+}
+setTimeout(function() {
+  var s = window._loadStatus;
+  var el = document.getElementById('loading-overlay');
+  if (!el || el.style.display === 'none') return;
+  if (window._appError) return;
+  var err = el.querySelector('.err');
+  var missing = [];
+  if (!s.react) missing.push('React');
+  if (!s.reactDom) missing.push('ReactDOM');
+  if (!s.babel) missing.push('Babel');
+  if (!s.app && !missing.length) missing.push('App(编译或运行错误,请按F12查看控制台)');
+  if (missing.length > 0) {
+    err.style.display = 'block';
+    err.innerHTML = '❌ 加载失败: ' + missing.join(', ') + '<br><small>请检查网络连接，或尝试刷新页面</small>';
+    el.querySelector('.spinner').style.display = 'none';
+  }
+}, 15000);
+</script>
+<script src="js/react.js" onload="window._loadStatus.react=true;checkAllLoaded()"></script>
+<script src="js/react-dom.js" onload="window._loadStatus.reactDom=true;checkAllLoaded()"></script>
+<script src="js/babel.min.js" onload="window._loadStatus.babel=true;checkAllLoaded()"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function() { console.log('SW registered'); }).catch(function() { console.log('SW failed'); });
+}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--p:#007AFF;--pl:#5AC8FA;--p2:#5856D6;--s:#34C759;--w:#FF9500;--d:#FF3B30;--bg:#F2F2F7;--cb:#FFFFFF;--t:#1C1C1E;--ts:#8E8E93;--b:rgba(60,60,67,.12);--r:12px;--sep:rgba(60,60,67,.08)}
+body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','PingFang SC','Hiragino Sans GB',sans-serif;background:var(--bg);color:var(--t);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:hidden;font-size:17px;line-height:1.47059;letter-spacing:-.022em}
+.app{max-width:430px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative}
+.app-content{padding-bottom:76px}
+.page{padding:0 16px 24px;min-height:100vh;animation:fadeIn .3s cubic-bezier(.25,.1,.25,1)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.pt{font-size:34px;font-weight:700;margin:0;letter-spacing:.011em;line-height:1.2}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cd{background:var(--cb);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.sv{font-size:26px;font-weight:700;color:var(--p);letter-spacing:-.01em}
+.sl{font-size:12px;color:var(--ts);margin-top:2px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+.cs{background:var(--cb);border-radius:var(--r);padding:14px 12px;text-align:center;transition:transform .2s cubic-bezier(.25,.1,.25,1)}
+.cs:active{transform:scale(.96)}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:8px 0 12px;background:rgba(242,242,247,.85);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);position:sticky;top:0;z-index:10;margin:0 -16px;padding-left:16px;padding-right:16px}
+.bb{width:32px;height:32px;border:none;background:rgba(120,120,128,.12);border-radius:50%;font-size:16px;cursor:pointer;color:var(--p);display:flex;align-items:center;justify-content:center;transition:all .2s}
+.bb:active{background:rgba(120,120,128,.24);transform:scale(.92)}
+.ab{position:fixed;bottom:90px;right:max(16px,calc(50% - 200px));width:50px;height:50px;border-radius:50%;background:var(--p);color:#fff;border:none;font-size:26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,122,255,.35);display:flex;align-items:center;justify-content:center;z-index:20;transition:all .2s cubic-bezier(.25,.1,.25,1)}
+.ab:active{transform:scale(.88);opacity:.85}
+.mc{background:var(--cb);border-radius:var(--r);padding:14px 8px;text-align:center;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.mc:active{transform:scale(.95);opacity:.8}
+.mce{font-size:28px;transition:transform .2s}
+.mc:active .mce{transform:scale(1.1)}
+.mcl{font-size:11px;color:var(--ts)}
+.li{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--cb);margin-bottom:8px;border-radius:var(--r);gap:10px}
+.il{flex:1;min-width:0}
+.it{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.is{font-size:13px;color:var(--ts);margin-top:2px}
+.ir{font-size:16px;font-weight:700;color:var(--p)}
+.tg{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;margin-right:4px;margin-top:2px;font-weight:600}
+.tb{background:rgba(0,122,255,.12);color:var(--p)}.tgg{background:rgba(52,199,89,.12);color:var(--s)}.ty{background:rgba(255,149,0,.12);color:var(--w)}.tr{background:rgba(255,59,48,.12);color:var(--d)}.tp{background:rgba(88,86,214,.12);color:var(--p2)}
+.tbr{display:flex;position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:0 auto;background:rgba(242,242,247,.85);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);z-index:30;padding:2px 0 env(safe-area-inset-bottom,0)}
+.tbi{flex:1;text-align:center;padding:6px 0 2px;font-size:10px;cursor:pointer;color:var(--ts);transition:all .2s;font-weight:500;letter-spacing:.02em}
+.tbi.ac{color:var(--p);font-weight:600}
+.tbi:active{opacity:.7}
+.tbiic{font-size:22px;display:block;margin-bottom:1px}
+.tbn{padding:7px 16px;border-radius:20px;border:none;background:rgba(120,120,128,.12);font-size:13px;cursor:pointer;white-space:nowrap;transition:all .2s;font-weight:500;color:var(--t)}
+.tbn.ac{background:var(--p);color:#fff;box-shadow:0 2px 8px rgba(0,122,255,.2)}
+.fg{margin-bottom:16px}
+.fl{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--ts);text-transform:uppercase;letter-spacing:.04em}
+.fi{width:100%;padding:12px 14px;border:none;border-radius:10px;font-size:16px;outline:none;background:rgba(120,120,128,.08);transition:background .2s;color:var(--t)}
+.fi:focus{background:rgba(120,120,128,.14)}
+.fs{width:100%;padding:12px 14px;border:none;border-radius:10px;font-size:16px;background:rgba(120,120,128,.08);outline:none;appearance:none;color:var(--t)}
+.bp{width:100%;padding:14px;background:var(--p);color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;transition:all .2s;letter-spacing:-.01em}
+.bp:active{opacity:.8;transform:scale(.98)}
+.bd{background:var(--d);color:#fff;border:none;padding:4px 12px;border-radius:20px;font-size:12px;cursor:pointer;font-weight:600;transition:all .15s;letter-spacing:.01em}
+.bd:active{opacity:.8}
+.bsm{padding:6px 14px;font-size:13px;border-radius:20px;border:none;background:rgba(120,120,128,.1);cursor:pointer;font-weight:500;transition:all .2s;color:var(--t)}
+.bsm:active{background:rgba(120,120,128,.2)}
+.em{text-align:center;padding:60px 20px;color:var(--ts)}
+.ei{font-size:48px;margin-bottom:12px;opacity:.4}
+.mo{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.35);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .25s}
+.moc{background:var(--cb);border-radius:20px 20px 0 0;padding:20px 16px 28px;width:100%;max-width:430px;max-height:85vh;overflow-y:auto;animation:slideUp .3s cubic-bezier(.25,.1,.25,1)}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.moh{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.mot{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.mox{width:28px;height:28px;border-radius:50%;border:none;background:rgba(120,120,128,.12);font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.mox:active{background:rgba(120,120,128,.24)}
+.cdc{background:var(--p);color:#fff;border-radius:var(--r);padding:20px;margin-bottom:12px;cursor:pointer;transition:transform .2s}
+.cdc:active{transform:scale(.98)}
+.cdd{font-size:36px;font-weight:700;letter-spacing:-.02em}
+.cdl{font-size:13px;opacity:.85;margin-top:4px}
+.cph{text-align:center;padding:32px 0 20px}
+.cpa{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#5AC8FA,#007AFF);display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px;color:#fff;box-shadow:0 4px 14px rgba(0,122,255,.25)}
+.st{font-size:14px;color:var(--p);font-weight:700;min-width:44px}
+.pb{height:6px;background:rgba(120,120,128,.14);border-radius:3px;overflow:hidden;margin-top:6px}
+.pf{height:100%;border-radius:3px;transition:width .5s cubic-bezier(.25,.1,.25,1)}
+.ms{display:flex;justify-content:space-around;padding:8px 0 16px}
+.mo2{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;border:2px solid transparent;transition:all .25s cubic-bezier(.25,.1,.25,1)}
+.mo2.sl2{border-color:var(--p);background:rgba(0,122,255,.08);transform:scale(1.12)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center;margin-bottom:16px}
+.cald{font-size:11px;color:var(--ts);padding:4px 0;font-weight:600;letter-spacing:.03em}
+.caln{padding:8px 0;font-size:14px;border-radius:50%;cursor:pointer;transition:all .15s;font-weight:500;width:34px;height:34px;display:flex;align-items:center;justify-content:center;margin:0 auto}
+.caln.td{background:var(--p);color:#fff;font-weight:700}
+.caln.ev{position:relative}.caln.ev::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--p)}
+.caln.td.ev::after{background:#fff}
+.img-up{width:100%;min-height:100px;border:1.5px dashed rgba(120,120,128,.2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;overflow:hidden;position:relative;background:rgba(120,120,128,.04)}
+.img-up:active{border-color:var(--p)}
+.img-up.has{border-style:solid;border-color:var(--sep)}
+.img-pv{width:100%;max-height:200px;object-fit:cover;border-radius:8px}
+.img-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0}
+.img-card{width:100%;height:140px;object-fit:cover;border-radius:10px 10px 0 0}
+.img-del{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;border:none;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.feed-card{background:var(--cb);border-radius:var(--r);overflow:hidden;margin-bottom:12px}
+.feed-hd{display:flex;align-items:center;gap:10px;padding:14px 16px 6px}
+.feed-emoji{font-size:30px}
+.feed-date{font-size:12px;color:var(--ts)}
+.feed-body{padding:0 16px 12px}
+.feed-text{font-size:16px;line-height:1.6;color:var(--t)}
+.feed-img{width:100%;border-radius:10px;margin-top:8px;max-height:320px;object-fit:cover}
+.feed-ft{display:flex;align-items:center;justify-content:flex-end;padding:0 16px 12px}
+.ex-chip{padding:7px 16px;border-radius:20px;border:none;background:rgba(120,120,128,.1);font-size:13px;cursor:pointer;transition:all .2s;font-weight:500;color:var(--t)}
+.ex-chip.ac{background:var(--p);color:#fff}
+.ex-muscle{padding:3px 10px;border-radius:10px;font-size:11px;font-weight:600;display:inline-block}
+.rating-star{font-size:20px;cursor:pointer;transition:all .15s;color:rgba(120,120,128,.2)}
+.rating-star.on{color:var(--w)}
+.goal-card{background:var(--cb);border-radius:var(--r);padding:16px;margin-bottom:10px;position:relative;overflow:hidden}
+.goal-card::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%}
+.goal-bar{height:8px;background:rgba(120,120,128,.14);border-radius:4px;overflow:hidden;margin-top:8px}
+.goal-fill{height:100%;border-radius:4px;transition:width .5s cubic-bezier(.25,.1,.25,1)}
+.goal-meta{font-size:12px;color:var(--ts);margin-top:4px}
+.greeting-card{background:linear-gradient(135deg,rgba(0,122,255,.06),rgba(88,86,214,.06));border-radius:var(--r);padding:20px;margin-bottom:16px}
+.ios-section{margin-bottom:20px}
+.ios-section-title{padding:0 4px 8px;font-size:13px;color:var(--ts);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.ios-list{background:var(--cb);border-radius:var(--r)}
+.ios-list-item{display:flex;align-items:center;padding:12px 16px;border-bottom:.5px solid var(--sep);transition:background .15s;cursor:default;gap:12px;font-size:16px;letter-spacing:-.01em}
+.ios-list-item:last-child{border-bottom:none}
+.ios-list-item .itm-icon{font-size:22px;flex-shrink:0}
+.ios-list-item .itm-label{flex:1;min-width:0}
+.ios-list-item .itm-val{color:var(--ts);font-size:15px;flex-shrink:0;text-align:right;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ios-list-item.pressable{cursor:pointer}.ios-list-item.pressable:active{background:rgba(120,120,128,.08)}
+.tbc{}
+</style>
+</head>
+<body>
+<div id="loading-overlay"><div class="spinner"></div><div class="msg">正在加载应用...</div><div class="err"></div></div>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useRef, Fragment } = React;
+const e = React.createElement;
+
+const db = 'lf_';
+const g = (k) => { try { return JSON.parse(localStorage.getItem(db+k) || '[]'); } catch { return []; } };
+const s = (k, v) => { try { localStorage.setItem(db+k, JSON.stringify(v)); } catch(e2) { alert('存储空间不足，请清理旧照片数据'); } };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+const td = () => new Date().toISOString().slice(0, 10);
+const nw = () => new Date().toISOString();
+
+const toBase64 = (file) => new Promise((resolve, reject) => {
+  if (!file) { resolve(''); return; }
+  if (file.size > 2 * 1024 * 1024) { reject(new Error('图片不能超过2MB')); return; }
+  const r = new FileReader();
+  r.onload = () => resolve(r.result);
+  r.onerror = () => reject(new Error('读取图片失败'));
+  r.readAsDataURL(file);
+});
+
+const GREET = () => { const h = new Date().getHours(); if (h < 6) return '夜深了 🌙'; if (h < 9) return '早上好 ☀️'; if (h < 12) return '上午好 🌤️'; if (h < 14) return '中午好 🌞'; if (h < 18) return '下午好 🌈'; return '晚上好 🌙'; };
+
+const MODS = [
+  { k: 'items', l: '物品管理', e: '📦', c: '#6366F1' },
+  { k: 'sports', l: '运动健身', e: '🏋️', c: '#10B981' },
+  { k: 'recipes', l: '每日食谱', e: '🍳', c: '#F59E0B' },
+  { k: 'countdown', l: '倒计时', e: '⏰', c: '#EF4444' },
+  { k: 'couple', l: '情侣空间', e: '💕', c: '#EC4899' },
+  { k: 'schedule', l: '日程表', e: '📅', c: '#8B5CF6' },
+  { k: 'finance', l: '记账本', e: '💰', c: '#F59E0B' },
+  { k: 'body', l: '身体数据', e: '📏', c: '#10B981' },
+  { k: 'habits', l: '习惯打卡', e: '✅', c: '#6366F1' },
+  { k: 'mood', l: '心情日记', e: '😊', c: '#EC4899' },
+  { k: 'reading', l: '读书笔记', e: '📖', c: '#8B5CF6' },
+  { k: 'media', l: '影音记录', e: '🎬', c: '#F59E0B' },
+  { k: 'goals', l: '目标管理', e: '🎯', c: '#EF4444' }
+];
+
+const SPORTS_TYPES = [
+  { k: '跑步', l: '跑步', e: '🏃', cal: 60 },
+  { k: '游泳', l: '游泳', e: '🏊', cal: 80 },
+  { k: '骑行', l: '骑行', e: '🚴', cal: 50 },
+  { k: '健身', l: '健身', e: '💪', cal: 40 },
+  { k: '瑜伽', l: '瑜伽', e: '🧘', cal: 25 },
+  { k: '篮球', l: '篮球', e: '🏀', cal: 55 },
+  { k: '足球', l: '足球', e: '⚽', cal: 60 },
+  { k: '羽毛球', l: '羽毛球', e: '🏸', cal: 45 },
+  { k: '乒乓球', l: '乒乓球', e: '🏓', cal: 35 },
+  { k: '跳绳', l: '跳绳', e: '🪢', cal: 70 },
+  { k: '散步', l: '散步', e: '🚶', cal: 20 },
+  { k: '登山', l: '登山', e: '⛰️', cal: 55 },
+  { k: '其他', l: '其他', e: '🏅', cal: 30 }
+];
+
+const BODY_PARTS = [
+  { k: 'shoulder', l: '肩部', c: '#F59E0B', bg: '#FEF3C7' },
+  { k: 'chest', l: '胸部', c: '#EF4444', bg: '#FEE2E2' },
+  { k: 'back', l: '背部', c: '#8B5CF6', bg: '#EDE9FE' },
+  { k: 'legs', l: '腿部', c: '#10B981', bg: '#D1FAE5' },
+  { k: 'arms', l: '手臂', c: '#3B82F6', bg: '#DBEAFE' },
+  { k: 'core', l: '核心', c: '#EC4899', bg: '#FCE7F3' },
+  { k: 'full', l: '全身', c: '#6366F1', bg: '#E0E7FF' }
+];
+
+const EXERCISES = {
+  shoulder: ['哑铃推举', '侧平举', '前平举', '反向飞鸟', '阿诺德推举', '杠铃推举'],
+  chest: ['卧推', '哑铃飞鸟', '上斜卧推', '下斜卧推', '俯卧撑', '绳索夹胸', '双杠臂屈伸'],
+  back: ['引体向上', '杠铃划船', '硬拉', '高位下拉', '哑铃划船', '坐姿划船', '面拉'],
+  legs: ['深蹲', '腿举', '腿弯举', '腿伸展', '弓步蹲', '罗马尼亚硬拉', '保加利亚分腿蹲'],
+  arms: ['二头弯举', '三头下压', '锤式弯举', '杠铃弯举', '牧师凳弯举', '颈后臂屈伸'],
+  core: ['卷腹', '平板支撑', '俄罗斯转体', '悬垂举腿', '仰卧抬腿', '侧平板', '死虫式'],
+  full: ['波比跳', '开合跳', '壶铃摇摆', '战绳', '攀爬机', '农夫行走']
+};
+
+const EC = ['餐饮', '购物', '电子产品', '服饰', '交通', '住房', '娱乐', '医疗', '教育', '运动', '礼物', '其他'];
+const IC = ['工资', '奖金', '理财', '兼职', '红包', '其他'];
+const MOODS = [
+  { k: 'happy', e: '😊', l: '开心' },
+  { k: 'excited', e: '🤩', l: '兴奋' },
+  { k: 'calm', e: '😌', l: '平静' },
+  { k: 'tired', e: '😴', l: '疲惫' },
+  { k: 'sad', e: '😢', l: '难过' },
+  { k: 'anxious', e: '😰', l: '焦虑' },
+  { k: 'angry', e: '😤', l: '生气' }
+];
+const HP = [
+  { n: '喝水', ic: '💧', c: '#3B82F6', t: 8, u: '杯' },
+  { n: '阅读', ic: '📖', c: '#8B5CF6', t: 30, u: '分钟' },
+  { n: '运动', ic: '🏃', c: '#10B981', t: 30, u: '分钟' },
+  { n: '早睡', ic: '🌙', c: '#6366F1', t: 1, u: '次' },
+  { n: '冥想', ic: '🧘', c: '#EC4899', t: 10, u: '分钟' },
+  { n: '学习', ic: '📚', c: '#F59E0B', t: 60, u: '分钟' }
+];
+const MLT = [
+  { k: 'breakfast', l: '早餐', e: '🌅' },
+  { k: 'lunch', l: '午餐', e: '☀️' },
+  { k: 'dinner', l: '晚餐', e: '🌙' },
+  { k: 'snack', l: '加餐', e: '🍪' }
+];
+const CDTC = [
+  { k: 'goal', l: '目标', c: '#4F46E5' },
+  { k: 'event', l: '事件', c: '#F59E0B' },
+  { k: 'deadline', l: '截止', c: '#EF4444' },
+  { k: 'anniversary', l: '纪念日', c: '#EC4899' }
+];
+const CPT = [
+  { k: 'anniversary', l: '纪念日', e: '💝' },
+  { k: 'date', l: '约会', e: '🌹' },
+  { k: 'gift', l: '礼物', e: '🎁' },
+  { k: 'travel', l: '旅行', e: '✈️' },
+  { k: 'other', l: '其他', e: '💫' }
+];
+const SCT = [
+  { k: 'work', l: '工作', c: '#4F46E5' },
+  { k: 'personal', l: '个人', c: '#F59E0B' },
+  { k: 'health', l: '健康', c: '#10B981' },
+  { k: 'social', l: '社交', c: '#EC4899' },
+  { k: 'other', l: '其他', c: '#6B7280' }
+];
+const MEDIA_TYPES = [
+  { k: 'movie', l: '电影', e: '🎬' },
+  { k: 'tv', l: '电视剧', e: '📺' },
+  { k: 'music', l: '音乐', e: '🎵' },
+  { k: 'book', l: '书籍', e: '📚' }
+];
+const GOAL_CAT = [
+  { k: 'career', l: '事业', c: '#4F46E5', e: '\uD83D\uDCBC' },
+  { k: 'health', l: '健康', c: '#10B981', e: '\uD83D\uDCAA' },
+  { k: 'learning', l: '学习', c: '#F59E0B', e: '\uD83D\uDCDA' },
+  { k: 'finance', l: '财务', c: '#EF4444', e: '\uD83D\uDCB0' },
+  { k: 'life', l: '生活', c: '#EC4899', e: '\uD83C\uDFE0' }
+];
+
+function ImageUpload({ value, onChange, placeholder }) {
+  const [err, setErr] = useState('');
+  const ir = useRef(null);
+  const hc = async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    setErr('');
+    try {
+      const b64 = await toBase64(f);
+      onChange(b64);
+    } catch(e2) { setErr(e2.message); }
+  };
+  return e('div', null,
+    e('input', { type: 'file', accept: 'image/*', ref: ir, style: { display: 'none' }, onChange: hc }),
+    value
+      ? e('div', { className: 'img-up has', onClick: () => ir.current.click() },
+          e('img', { className: 'img-pv', src: value, alt: 'preview' }),
+          e('button', { className: 'img-del', onClick: (ev) => { ev.stopPropagation(); onChange(''); } }, '✕')
+        )
+      : e('div', { className: 'img-up', onClick: () => ir.current.click() },
+          e('div', { style: { fontSize: 32, color: '#9CA3AF', marginBottom: 6 } }, '📷'),
+          e('div', { style: { fontSize: 13, color: '#9CA3AF' } }, placeholder || '点击添加照片')
+        ),
+    err && e('div', { style: { color: '#EF4444', fontSize: 12, marginTop: 4 } }, err)
+  );
+}
+
+function Modal({ title, children, onClose }) {
+  return e('div', { className: 'mo', onClick: onClose },
+    e('div', { className: 'moc', onClick: ev => ev.stopPropagation() },
+      e('div', { className: 'moh' },
+        e('span', { className: 'mot' }, title),
+        e('button', { className: 'mox', onClick: onClose }, '✕')
+      ),
+      children
+    )
+  );
+}
+
+function Home({ onNavigate }) {
+  const dt = td();
+  const sports = g('sports');
+  const tds = sports.filter(s => s.date === dt);
+  const tmin = tds.reduce((s, r) => s + r.duration, 0);
+  const tcal = tds.reduce((s, r) => s + r.calories, 0);
+  const recs = g('recipes').filter(r => r.date === dt);
+  const rcal = recs.reduce((s, r) => s + r.calories, 0);
+  const cds = g('countdowns').filter(c => !c.completed).sort((a, b) => new Date(a.targetDate).getTime() - new Date(b.targetDate).getTime());
+  const nc = cds[0];
+  const sch = g('schedules').filter(s => s.date === dt && !s.completed).sort((a, b) => a.time.localeCompare(b.time)).slice(0, 4);
+  const moods = g('moods');
+  const tdm = moods.find(r => r.date === dt);
+  const qm = [
+    { l: '物品', p: 'items', e: '📦' }, { l: '运动', p: 'sports', e: '🏋️' },
+    { l: '食谱', p: 'recipes', e: '🍳' }, { l: '日程', p: 'schedule', e: '📅' },
+    { l: '记账', p: 'finance', e: '💰' }, { l: '习惯', p: 'habits', e: '✅' },
+    { l: '心情', p: 'mood', e: '😊' }, { l: '读书', p: 'reading', e: '📖' }
+  ];
+  return e('div', { className: 'page' },
+    e('div', { className: 'greeting-card' },
+      e('h2', { style: { fontSize: 24, fontWeight: 800, margin: 0 } }, GREET()),
+      e('p', { style: { color: '#6B7280', fontSize: 14, marginTop: 4 } }, dt + ' · 记录你的精彩生活'),
+      tdm && e('div', { style: { marginTop: 10, fontSize: 14 } },
+        e('span', { style: { fontSize: 20 } }, MOODS.find(m => m.k === tdm.mood)?.e),
+        e('span', { style: { marginLeft: 6, color: '#6B7280' } }, '今日心情: ' + (MOODS.find(m => m.k === tdm.mood)?.l || ''))
+      )
+    ),
+    e('div', { className: 'g2' },
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, tmin), e('div', { className: 'sl' }, '今日运动(分钟)')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, tcal), e('div', { className: 'sl' }, '消耗卡路里')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, rcal), e('div', { className: 'sl' }, '摄入卡路里')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, sch.length), e('div', { className: 'sl' }, '待办事项'))
+    ),
+    nc && e('div', { className: 'cdc', onClick: () => onNavigate('countdown') },
+      e('div', { style: { fontSize: 13, opacity: .85 } }, '距离'),
+      e('div', { className: 'cdd' }, Math.max(0, Math.ceil((new Date(nc.targetDate).getTime() - Date.now()) / 86400000)) + ' 天'),
+      e('div', { className: 'cdl' }, nc.title + ' · ' + nc.targetDate)
+    ),
+    e('div', { style: { marginBottom: 12 } },
+      e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '快捷入口'),
+      e('div', { className: 'g4' }, qm.map(m =>
+        e('div', { key: m.p, className: 'mc', onClick: () => onNavigate(m.p) },
+          e('div', { className: 'mce' }, m.e),
+          e('div', { className: 'mcl' }, m.l)
+        )
+      ))
+    ),
+    sch.length > 0 && e('div', null,
+      e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '今日待办'),
+      sch.map(s => e('div', { key: s.id, className: 'li' },
+        e('div', { className: 'il' },
+          e('div', { className: 'it' }, s.title),
+          e('div', { className: 'is' }, s.time)
+        ),
+        e('span', { className: 'tg ' + (s.type === 'work' ? 'tb' : s.type === 'health' ? 'tgg' : s.type === 'social' ? 'tp' : 'ty') },
+          s.type === 'work' ? '工作' : s.type === 'health' ? '健康' : s.type === 'social' ? '社交' : '个人'
+        )
+      ))
+    )
+  );
+}
+
+function SectionsPage({ onNavigate }) {
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '生活板块'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'g3' }, MODS.map(m =>
+      e('div', { key: m.k, className: 'mc', onClick: () => onNavigate(m.k), style: { minHeight: 88 } },
+        e('div', { className: 'mce' }, m.e),
+        e('div', { className: 'mcl' }, m.l)
+      )
+    ))
+  );
+}
+
+function MePage({ onNavigate }) {
+  const [userId, setUserId] = useState(() => localStorage.getItem('user_id') || '');
+  const [editingId, setEditingId] = useState(false);
+  const [tempId, setTempId] = useState(userId);
+  const totalItems = g('items').length + g('electronics').length + g('clothing').length;
+  const totalSports = g('sports').length;
+  const totalRecipes = g('recipes').length;
+  const totalMoods = g('moods').length;
+  const totalBooks = g('reading').length;
+  const saveId = () => {
+    const v = tempId.trim();
+    localStorage.setItem('user_id', v);
+    setUserId(v);
+    setEditingId(false);
+  };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '我的'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'cph' },
+      e('div', { className: 'cpa' }, '😎'),
+      editingId
+        ? e('div', { style: { display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 8 } },
+            e('input', { className: 'fi', value: tempId, onChange: ev => setTempId(ev.target.value), placeholder: '输入你的个人ID', style: { padding: '8px 12px', fontSize: 14, width: 180, textAlign: 'center' } }),
+            e('button', { className: 'bsm', onClick: saveId, style: { background: '#6366F1', color: '#fff', borderColor: '#6366F1', padding: '8px 14px' } }, '保存'),
+            e('button', { className: 'bsm', onClick: () => { setEditingId(false); setTempId(userId); }, style: { padding: '8px 14px' } }, '取消')
+          )
+        : e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 } },
+            e('span', { style: { fontSize: 18, fontWeight: 700 } }, userId || '生活记录管家'),
+            e('button', { className: 'bsm', onClick: () => { setEditingId(true); setTempId(userId); }, style: { padding: '4px 8px', fontSize: 11, border: 'none', background: '#EEF2FF', color: '#6366F1' } }, '✏️ 设置ID')
+          ),
+      e('div', { style: { fontSize: 13, color: '#6B7280', marginTop: 4 } }, userId ? 'ID: ' + userId : '记录每一天的精彩')
+    ),
+    e('div', { className: 'g2' },
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, totalItems), e('div', { className: 'sl' }, '物品')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, totalSports), e('div', { className: 'sl' }, '运动记录')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, totalRecipes), e('div', { className: 'sl' }, '食谱')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, totalMoods), e('div', { className: 'sl' }, '心情')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, totalBooks), e('div', { className: 'sl' }, '读书'))
+    ),
+    e('div', { style: { marginTop: 20 } },
+      e('button', { className: 'bsm', style: { width: '100%', padding: '12px', fontSize: 14, color: '#EF4444' }, onClick: () => { if (confirm('确定要清除所有数据吗？此操作不可撤销')) { localStorage.clear(); location.reload(); } } }, '🗑️ 清除所有数据'),
+      e('div', { style: { fontSize: 11, color: '#9CA3AF', textAlign: 'center', marginTop: 16 } }, '生活记录管家 v1.0 · 数据存储在本地')
+    )
+  );
+}
+
+function ItemsPage({ onNavigate }) {
+  const [tab, setTab] = useState('electronics');
+  const [elec, setElec] = useState(() => g('electronics'));
+  const [cloth, setCloth] = useState(() => g('clothing'));
+  const [customTypes, setCustomTypes] = useState(() => g('custom_item_types'));
+  const [customData, setCustomData] = useState({});
+  const [sh, setSh] = useState(false);
+  const [eid, setEid] = useState(null);
+  const [f, setF] = useState({ name: '', category: '', brand: '', model: '', price: '', purchaseDate: td(), warranty: '', notes: '', size: '', color: '', season: '', image: '' });
+  const [showAddType, setShowAddType] = useState(false);
+  const [ntf, setNtf] = useState({ name: '', icon: '\uD83D\uDCE6' });
+  const TYPE_ICONS = ['\uD83D\uDCE6','\uD83D\uDCF1','\uD83D\uDC55','\uD83D\uDC5F','\uD83D\uDC56','\uD83D\uDCDA','\uD83D\uDC84','\uD83C\uDFAE','\uD83D\uDC8A','\uD83E\uDDF4','\uD83C\uDF7D\uFE0F','\uD83D\uDECB\uFE0F','\uD83C\uDFA7','\uD83D\uDC8D','\uD83D\uDC5C','\uD83C\uDFB8','\uD83D\uDE97','\uD83C\uDFE0','\uD83C\uDF38','\u26BD'];
+
+  const allTabs = [
+    { k: 'electronics', l: '电子产品' },
+    { k: 'clothes', l: '衣服' },
+    { k: 'shoes', l: '鞋子' },
+    { k: 'pants', l: '裤子' },
+    ...customTypes
+  ];
+  const isCustom = !['electronics', 'clothes', 'shoes', 'pants'].includes(tab);
+
+  const loadCustomItems = (key) => g('items_' + key);
+
+  const getItems = () => {
+    if (tab === 'electronics') return { data: elec };
+    if (isCustom) return { data: customData[tab] || loadCustomItems(tab) };
+    const ct = cloth.filter(c => tab === 'shoes' ? c.type === 'shoes' : tab === 'pants' ? c.type === 'bottom' : tab === 'clothes');
+    return { data: ct };
+  };
+  const { data: items } = getItems();
+  const tv = items.reduce((s, i) => s + (i.price || 0), 0);
+
+  const daysOwned = (pd) => { if (!pd) return 0; return Math.max(1, Math.ceil((Date.now() - new Date(pd).getTime()) / 86400000)); };
+  const dailyPrice = (price, pd) => { const d = daysOwned(pd); return d > 0 ? price / d : price; };
+
+  const reset = () => { setF({ name: '', category: '', brand: '', model: '', price: '', purchaseDate: td(), warranty: '', notes: '', size: '', color: '', season: '', image: '' }); setEid(null); };
+
+  const saveDefaultItem = () => {
+    if (tab === 'electronics') {
+      const item = { id: eid || uid(), name: f.name, category: f.category, brand: f.brand, model: f.model, price: Number(f.price) || 0, purchaseDate: f.purchaseDate, warranty: f.warranty, notes: f.notes, image: f.image || '', createdAt: nw() };
+      const lst = eid ? elec.map(ee => ee.id === eid ? item : ee) : [...elec, item];
+      s('electronics', lst); setElec(lst);
+    } else {
+      const t = tab === 'shoes' ? 'shoes' : tab === 'pants' ? 'bottom' : 'top';
+      const item = { id: eid || uid(), name: f.name, type: t, size: f.size, color: f.color, brand: f.brand, price: Number(f.price) || 0, purchaseDate: f.purchaseDate, season: f.season, notes: f.notes, image: f.image || '', createdAt: nw() };
+      const lst = eid ? cloth.map(c => c.id === eid ? item : c) : [...cloth, item];
+      s('clothing', lst); setCloth(lst);
+    }
+  };
+
+  const saveCustomItem = () => {
+    const sk = 'items_' + tab;
+    const cur = customData[tab] || loadCustomItems(tab);
+    const item = { id: eid || uid(), name: f.name, brand: f.brand, price: Number(f.price) || 0, purchaseDate: f.purchaseDate, notes: f.notes, image: f.image || '', createdAt: nw() };
+    const lst = eid ? cur.map(it => it.id === eid ? item : it) : [...cur, item];
+    const nd = { ...customData, [tab]: lst };
+    setCustomData(nd); s(sk, lst);
+  };
+
+  const save = () => {
+    if (!f.name) return;
+    if (isCustom) saveCustomItem(); else saveDefaultItem();
+    setSh(false); reset();
+  };
+
+  const del = (id) => {
+    if (tab === 'electronics') { const lst = elec.filter(ee => ee.id !== id); s('electronics', lst); setElec(lst); }
+    else if (isCustom) { const sk = 'items_' + tab; const lst = (customData[tab] || loadCustomItems(tab)).filter(it => it.id !== id); const nd = { ...customData, [tab]: lst }; setCustomData(nd); s(sk, lst); }
+    else { const lst = cloth.filter(c => c.id !== id); s('clothing', lst); setCloth(lst); }
+  };
+
+  const edit = (item) => {
+    setEid(item.id);
+    setF({ name: item.name || '', category: item.category || '', brand: item.brand || '', model: item.model || '', price: String(item.price || ''), purchaseDate: item.purchaseDate || td(), warranty: item.warranty || '', notes: item.notes || '', size: item.size || '', color: item.color || '', season: item.season || '', image: item.image || '' });
+    setSh(true);
+  };
+
+  const addType = () => {
+    if (!ntf.name.trim()) return;
+    const k = 'ct_' + Date.now().toString(36);
+    const nt = { k: k, l: ntf.name.trim(), icon: ntf.icon };
+    const updated = [...customTypes, nt];
+    setCustomTypes(updated); s('custom_item_types', updated);
+    setTab(k);
+    setShowAddType(false); setNtf({ name: '', icon: '\uD83D\uDCE6' });
+  };
+
+  const delType = (tk) => {
+    const updated = customTypes.filter(t => t.k !== tk);
+    setCustomTypes(updated); s('custom_item_types', updated);
+    const sk = 'items_' + tk;
+    localStorage.removeItem('lf_' + sk);
+    const nd = { ...customData }; delete nd[tk]; setCustomData(nd);
+    if (tab === tk) setTab('electronics');
+  };
+
+  const avgDaily = items.length > 0 ? items.reduce((s, i) => s + dailyPrice(i.price || 0, i.purchaseDate), 0) : 0;
+  const curType = allTabs.find(t => t.k === tab);
+
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' },
+      e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'),
+      e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '物品管理'),
+      e('div', { style: { width: 36 } })
+    ),
+    e('div', { style: { display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' } },
+      allTabs.map(t =>
+        e('button', { key: t.k, className: 'ex-chip' + (tab === t.k ? ' ac' : ''), onClick: () => setTab(t.k), style: { position: 'relative' } }, (t.icon || '') + ' ' + t.l)
+      ),
+      e('button', { className: 'ex-chip', onClick: () => setShowAddType(true), style: { background: 'rgba(52,199,89,.12)', color: 'var(--s)', fontWeight: 600 } }, '+ 添加分类')
+    ),
+    isCustom && e('div', { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: 8 } },
+      e('button', { className: 'bd', style: { fontSize: 11, padding: '4px 12px', background: 'var(--d)', opacity: .8 }, onClick: () => delType(tab) }, '\u2715 删除「' + (curType?.l || '') + '」分类')
+    ),
+    e('div', { className: 'cd', style: { display: 'flex', padding: '6px 0' } },
+      e('div', { style: { flex: 1, textAlign: 'center' } },
+        e('div', { style: { fontSize: 26, fontWeight: 800, color: 'var(--p)' } }, items.length),
+        e('div', { style: { fontSize: 11, color: 'var(--ts)', marginTop: 2, fontWeight: 600, letterSpacing: '.04em' } }, '件数')
+      ),
+      e('div', { style: { width: '.5px', background: 'var(--sep)', alignSelf: 'stretch', margin: '8px 0' } }),
+      e('div', { style: { flex: 1, textAlign: 'center' } },
+        e('div', { style: { fontSize: 26, fontWeight: 800, color: '#FF9500' } },
+          tv >= 10000 ? (tv / 10000).toFixed(1) + '\u4E07' : tv.toLocaleString()
+        ),
+        e('div', { style: { fontSize: 11, color: 'var(--ts)', marginTop: 2, fontWeight: 600, letterSpacing: '.04em' } }, '总价值 \u00A5')
+      ),
+      e('div', { style: { width: '.5px', background: 'var(--sep)', alignSelf: 'stretch', margin: '8px 0' } }),
+      e('div', { style: { flex: 1, textAlign: 'center' } },
+        e('div', { style: { fontSize: 26, fontWeight: 800, color: 'var(--s)' } }, '\u00A5' + avgDaily.toFixed(1)),
+        e('div', { style: { fontSize: 11, color: 'var(--ts)', marginTop: 2, fontWeight: 600, letterSpacing: '.04em' } }, '日均成本')
+      )
+    ),
+    items.length === 0
+      ? e('div', { className: 'em' },
+          e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDCE6'),
+          e('p', { style: { marginTop: 10 } }, '还没有记录，点击右下角 + 添加物品')
+        )
+      : e('div', { className: 'ios-list' },
+          items.map((it, idx) => {
+            const dp = dailyPrice(it.price || 0, it.purchaseDate);
+            const dy = daysOwned(it.purchaseDate);
+            return e('div', { key: it.id, className: 'ios-list-item', style: { flexDirection: 'column', alignItems: 'stretch', padding: it.image ? '12px' : '14px 16px', cursor: 'pointer' }, onClick: () => edit(it) },
+              it.image ? e('img', { src: it.image, style: { width: '100%', height: 130, objectFit: 'cover', borderRadius: 10, marginBottom: 10 } }) : null,
+              e('div', { style: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' } },
+                e('div', { style: { flex: 1, minWidth: 0 } },
+                  e('div', { style: { fontSize: 16, fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, it.name),
+                  e('div', { style: { fontSize: 12, color: 'var(--ts)', marginTop: 3 } },
+                    (it.brand || '') + (it.model || it.size || '') + (it.color ? ' \u00B7 ' + it.color : '')
+                  )
+                ),
+                e('div', { style: { textAlign: 'right', flexShrink: 0 } },
+                  e('div', { style: { fontSize: 17, fontWeight: 700, color: 'var(--p)' } }, '\u00A5' + (it.price || 0).toLocaleString()),
+                  e('button', { className: 'bd', style: { marginTop: 6, fontSize: 11, padding: '3px 12px' }, onClick: ev => { ev.stopPropagation(); del(it.id); } }, '删除')
+                )
+              ),
+              e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, paddingTop: 10, borderTop: '.5px solid var(--sep)' } },
+                e('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+                  e('span', { style: { fontSize: 12 } }, '\uD83D\uDCC5'),
+                  e('span', { style: { fontSize: 13, color: 'var(--t)', fontWeight: 500 } }, dy + '天'),
+                  e('span', { style: { fontSize: 11, color: 'var(--ts)', marginLeft: 2 } }, '\u00B7 ' + (it.purchaseDate || ''))
+                ),
+                e('div', { style: { display: 'flex', alignItems: 'center', gap: 4 } },
+                  e('span', { style: { fontSize: 12 } }, '\uD83D\uDCB0'),
+                  e('span', { style: { fontSize: 13, color: '#FF9500', fontWeight: 600 } }, '\u00A5' + dp.toFixed(2)),
+                  e('span', { style: { fontSize: 11, color: 'var(--ts)' } }, '/天')
+                )
+              )
+            );
+          })
+        ),
+    e('button', { className: 'ab', onClick: () => { reset(); setSh(true); } }, '+'),
+    sh && e(Modal, { title: (eid ? '编辑' : '添加') + (curType?.l || '') + '物品', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e(ImageUpload, { value: f.image, onChange: (v) => setF({ ...f, image: v }), placeholder: '添加物品照片' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '名称 *'), e('input', { className: 'fi', value: f.name, onChange: ev => setF({ ...f, name: ev.target.value }), placeholder: '物品名称' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '品牌'), e('input', { className: 'fi', value: f.brand, onChange: ev => setF({ ...f, brand: ev.target.value }), placeholder: '品牌' })),
+      tab === 'electronics'
+        ? [
+            e('div', { key: 'c', className: 'fg' }, e('label', { className: 'fl' }, '类别'), e('select', { className: 'fs', value: f.category, onChange: ev => setF({ ...f, category: ev.target.value }) },
+              e('option', { value: '' }, '选择类别'),
+              ['手机', '电脑', '平板', '耳机', '手表', '相机', '游戏机', '其他'].map(c => e('option', { key: c, value: c }, c))
+            )),
+            e('div', { key: 'm', className: 'fg' }, e('label', { className: 'fl' }, '型号'), e('input', { className: 'fi', value: f.model, onChange: ev => setF({ ...f, model: ev.target.value }), placeholder: '型号' })),
+            e('div', { key: 'w', className: 'fg' }, e('label', { className: 'fl' }, '保修至'), e('input', { className: 'fi', type: 'date', value: f.warranty, onChange: ev => setF({ ...f, warranty: ev.target.value }) }))
+          ]
+        : isCustom ? null
+        : [
+            e('div', { key: 'sz', style: { display: 'flex', gap: 8 } },
+              e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '尺码'), e('input', { className: 'fi', value: f.size, onChange: ev => setF({ ...f, size: ev.target.value }), placeholder: 'S/M/L/XL' })),
+              e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '颜色'), e('input', { className: 'fi', value: f.color, onChange: ev => setF({ ...f, color: ev.target.value }), placeholder: '颜色' }))
+            ),
+            e('div', { key: 'se', className: 'fg' }, e('label', { className: 'fl' }, '季节'), e('select', { className: 'fs', value: f.season, onChange: ev => setF({ ...f, season: ev.target.value }) },
+              e('option', { value: '' }, '选择季节'),
+              ['春', '夏', '秋', '冬', '四季'].map(ss => e('option', { key: ss, value: ss }, ss === '四季' ? '四季通用' : ss + '季'))
+            ))
+          ],
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '价格 (\u00A5)'), e('input', { className: 'fi', type: 'number', value: f.price, onChange: ev => setF({ ...f, price: ev.target.value }), placeholder: '0' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '购买日期'), e('input', { className: 'fi', type: 'date', value: f.purchaseDate, onChange: ev => setF({ ...f, purchaseDate: ev.target.value }) })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }), placeholder: '备注信息' })),
+      e('button', { className: 'bp', onClick: save }, eid ? '更新' : '添加')
+    ),
+    showAddType && e(Modal, { title: '添加物品分类', onClose: () => setShowAddType(false) },
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '分类名称 *'), e('input', { className: 'fi', value: ntf.name, onChange: ev => setNtf({ ...ntf, name: ev.target.value }), placeholder: '例如：书籍、化妆品、游戏' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '选择图标'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+        TYPE_ICONS.map(ic => e('button', { key: ic, className: 'ex-chip' + (ntf.icon === ic ? ' ac' : ''), onClick: () => setNtf({ ...ntf, icon: ic }), style: { fontSize: 19, padding: '5px 10px' } }, ic))
+      )),
+      e('button', { className: 'bp', onClick: addType }, '创建分类')
+    )
+  );
+}
+
+function SportsPage({ onNavigate }) {
+  const [recs, setRecs] = useState(() => g('sports'));
+  const [sh, setSh] = useState(false);
+  const [selPart, setSelPart] = useState('');
+  const [f, setF] = useState({ type: '跑步', bodyPart: '', exercise: '', sets: '', reps: '', weight: '', duration: '', calories: '', distance: '', date: td(), notes: '' });
+  const [customEx, setCustomEx] = useState('');
+  const [customExercises, setCustomExercises] = useState(() => { try { return JSON.parse(localStorage.getItem('custom_exercises') || '{}'); } catch { return {}; } });
+  const dt = td();
+  const tdr = recs.filter(r => r.date === dt);
+  const wkr = recs.filter(r => { const d = new Date(r.date); const wa = new Date(); wa.setDate(wa.getDate() - 7); return d >= wa; });
+  const isGym = f.type === '健身';
+  const exList = selPart ? [...(EXERCISES[selPart] || []), ...(customExercises[selPart] || [])] : [];
+  const addCustomEx = () => {
+    if (!customEx.trim() || !selPart) return;
+    const updated = { ...customExercises };
+    if (!updated[selPart]) updated[selPart] = [];
+    if (!updated[selPart].includes(customEx.trim())) {
+      updated[selPart] = [...updated[selPart], customEx.trim()];
+      setCustomExercises(updated);
+      localStorage.setItem('custom_exercises', JSON.stringify(updated));
+    }
+    setCustomEx('');
+  };
+  const delCustomEx = (ex) => {
+    const updated = { ...customExercises };
+    if (updated[selPart]) { updated[selPart] = updated[selPart].filter(e => e !== ex); }
+    setCustomExercises(updated);
+    localStorage.setItem('custom_exercises', JSON.stringify(updated));
+    if (f.exercise === ex) setF({ ...f, exercise: '' });
+  };
+  const save = () => {
+    if (!f.duration) return;
+    const bp = BODY_PARTS.find(b => b.k === f.bodyPart);
+    const rec = { id: uid(), type: f.type, bodyPart: f.bodyPart || '', bodyPartLabel: bp ? bp.l : '', exercise: f.exercise || '', sets: Number(f.sets) || 0, reps: Number(f.reps) || 0, weight: Number(f.weight) || 0, duration: Number(f.duration), calories: Number(f.calories) || 0, distance: f.distance ? Number(f.distance) : undefined, date: f.date, notes: f.notes, createdAt: nw() };
+    const l = [...recs, rec]; s('sports', l); setRecs(l);
+    setSh(false); setF({ type: '跑步', bodyPart: '', exercise: '', sets: '', reps: '', weight: '', duration: '', calories: '', distance: '', date: td(), notes: '' }); setSelPart(''); setCustomEx('');
+  };
+  const del = (id) => { const l = recs.filter(r => r.id !== id); s('sports', l); setRecs(l); };
+
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' },
+      e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '←'),
+      e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '运动健身'),
+      e('div', { style: { width: 36 } })
+    ),
+    e('div', { className: 'g2' },
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, tdr.length), e('div', { className: 'sl' }, '今日次数')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, tdr.reduce((s, r) => s + r.duration, 0)), e('div', { className: 'sl' }, '今日(分钟)')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, wkr.reduce((s, r) => s + r.duration, 0)), e('div', { className: 'sl' }, '本周(分钟)')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, wkr.reduce((s, r) => s + r.calories, 0)), e('div', { className: 'sl' }, '消耗(kcal)'))
+    ),
+    e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '今日训练'),
+    tdr.length === 0
+      ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '🏋️'), e('p', { style: { marginTop: 10 } }, '今天还没有训练记录'))
+      : tdr.map(r => {
+          const bp = BODY_PARTS.find(b => b.k === r.bodyPart);
+          return e('div', { key: r.id, className: 'li' },
+            e('div', { className: 'il' },
+              e('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                e('span', { style: { fontSize: 22 } }, (SPORTS_TYPES.find(s => s.k === r.type) || {}).e || '🏅'),
+                e('div', null,
+                  e('div', { className: 'it' }, r.type + (r.exercise ? ' · ' + r.exercise : '')),
+                  e('div', { className: 'is' },
+                    (r.bodyPart ? bp?.l + ' · ' : '') + r.duration + '分钟 · ' + r.calories + '千卡'
+                    + (r.sets ? ' · ' + r.sets + '组' : '')
+                    + (r.reps ? r.reps + '次' : '')
+                    + (r.weight ? ' · ' + r.weight + 'kg' : '')
+                    + (r.distance ? ' · ' + r.distance + 'km' : '')
+                  )
+                )
+              )
+            ),
+            e('button', { className: 'bd', onClick: () => del(r.id) }, '删除')
+          );
+        }),
+    e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10, marginTop: 24 } }, '历史记录'),
+    recs.filter(r => r.date !== dt).slice(0, 15).map(r => e('div', { key: r.id, className: 'li', style: { opacity: .7 } },
+      e('div', { className: 'il' },
+        e('div', { className: 'it' }, (SPORTS_TYPES.find(s => s.k === r.type) || {}).e + ' ' + r.type + (r.exercise ? ' · ' + r.exercise : '')),
+        e('div', { className: 'is' }, r.date + ' · ' + r.duration + '分钟' + (r.calories ? ' · ' + r.calories + '千卡' : '') + (r.bodyPartLabel ? ' · ' + r.bodyPartLabel : ''))
+      ),
+      e('button', { className: 'bd', onClick: () => del(r.id) }, '删除')
+    )),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    sh && e(Modal, { title: '记录训练', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '运动类型'), e('select', { className: 'fs', value: f.type, onChange: ev => { const nt = ev.target.value; if (nt === '健身') { setSelPart('chest'); setF({ ...f, type: nt, bodyPart: 'chest', exercise: '' }); } else { setSelPart(''); setF({ ...f, type: nt, bodyPart: '', exercise: '' }); } } },
+        SPORTS_TYPES.map(t => e('option', { key: t.k, value: t.k }, t.e + ' ' + t.l))
+      )),
+      isGym && e('div', { className: 'fg' },
+        e('label', { className: 'fl' }, '锻炼部位'),
+        e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+          BODY_PARTS.map(bp => e('button', { key: bp.k, className: 'ex-chip' + (selPart === bp.k ? ' ac' : ''), style: selPart === bp.k ? { background: bp.c, borderColor: bp.c } : {}, onClick: () => { setSelPart(bp.k); setF({ ...f, bodyPart: bp.k, exercise: '' }); } }, bp.l))
+        )
+      ),
+      isGym && selPart && e('div', { className: 'fg' },
+        e('label', { className: 'fl' }, '训练动作'),
+        e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+          exList.map(ex => e('div', { key: ex, style: { display: 'inline-flex', alignItems: 'center', gap: 2 } },
+            e('button', { className: 'ex-chip' + (f.exercise === ex ? ' ac' : ''), onClick: () => setF({ ...f, exercise: ex }), style: { position: 'relative' } }, ex),
+            customExercises[selPart] && customExercises[selPart].includes(ex) && e('button', { className: 'img-del', style: { position: 'static', width: 16, height: 16, fontSize: 9, borderRadius: '50%', background: '#EF4444', flexShrink: 0 }, onClick: () => delCustomEx(ex) }, '✕')
+          ))
+        ),
+        e('div', { style: { display: 'flex', gap: 6, marginTop: 8, alignItems: 'center' } },
+          e('input', { className: 'fi', value: customEx, onChange: ev => setCustomEx(ev.target.value), placeholder: '自定义动作名称', style: { flex: 1, padding: '8px 12px', fontSize: 13 } }),
+          e('button', { className: 'bsm', onClick: addCustomEx, style: { flexShrink: 0, background: '#6366F1', color: '#fff', borderColor: '#6366F1', padding: '8px 14px' } }, '添加')
+        )
+      ),
+      isGym && e('div', { style: { display: 'flex', gap: 8 } },
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '组数'), e('input', { className: 'fi', type: 'number', value: f.sets, onChange: ev => setF({ ...f, sets: ev.target.value }), placeholder: '组' })),
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '次数'), e('input', { className: 'fi', type: 'number', value: f.reps, onChange: ev => setF({ ...f, reps: ev.target.value }), placeholder: '次' })),
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '重量(kg)'), e('input', { className: 'fi', type: 'number', value: f.weight, onChange: ev => setF({ ...f, weight: ev.target.value }), placeholder: 'kg' }))
+      ),
+      e('div', { style: { display: 'flex', gap: 8 } },
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '时长(分钟) *'), e('input', { className: 'fi', type: 'number', value: f.duration, onChange: ev => setF({ ...f, duration: ev.target.value }) })),
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '消耗(千卡)'), e('input', { className: 'fi', type: 'number', value: f.calories, onChange: ev => setF({ ...f, calories: ev.target.value }) })),
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '距离(km)'), e('input', { className: 'fi', type: 'number', value: f.distance, onChange: ev => setF({ ...f, distance: ev.target.value }), placeholder: '选填' }))
+      ),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }), placeholder: '训练感受...' })),
+      e('button', { className: 'bp', onClick: save }, '保存记录')
+    )
+  );
+}
+
+function RecipesPage({ onNavigate }) {
+  const [recs, setRecs] = useState(() => g('recipes'));
+  const [sh, setSh] = useState(false);
+  const [am, setAm] = useState('breakfast');
+  const [f, setF] = useState({ mealType: 'breakfast', name: '', ingredients: '', calories: '', protein: '', carbs: '', fat: '', date: td(), notes: '', image: '' });
+  const dt = td(); const tdr = recs.filter(r => r.date === dt);
+  const save = () => { if (!f.name) return; const rec = { id: uid(), mealType: f.mealType, name: f.name, ingredients: f.ingredients.split(',').map(s => s.trim()).filter(Boolean), calories: Number(f.calories) || 0, protein: Number(f.protein) || 0, carbs: Number(f.carbs) || 0, fat: Number(f.fat) || 0, date: f.date, notes: f.notes, image: f.image || '', createdAt: nw() }; const l = [...recs, rec]; s('recipes', l); setRecs(l); setSh(false); setF({ mealType: 'breakfast', name: '', ingredients: '', calories: '', protein: '', carbs: '', fat: '', date: td(), notes: '', image: '' }); };
+  const del = (id) => { const l = recs.filter(r => r.id !== id); s('recipes', l); setRecs(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '←'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '每日食谱'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'cd' }, e('div', { style: { fontSize: 14, color: '#6B7280', marginBottom: 10, fontWeight: 500 } }, '今日营养摄入'), e('div', { style: { display: 'flex', gap: 20, flexWrap: 'wrap' } }, e('div', null, e('span', { style: { fontWeight: 800, fontSize: 22, color: '#6366F1' } }, tdr.reduce((s, r) => s + r.calories, 0)), e('span', { style: { fontSize: 12, color: '#6B7280' } }, ' 千卡')), e('div', null, e('span', { style: { fontWeight: 800, fontSize: 22, color: '#EF4444' } }, tdr.reduce((s, r) => s + r.protein, 0) + 'g'), e('span', { style: { fontSize: 12, color: '#6B7280' } }, ' 蛋白质')), e('div', null, e('span', { style: { fontWeight: 800, fontSize: 22, color: '#F59E0B' } }, tdr.reduce((s, r) => s + r.carbs, 0) + 'g'), e('span', { style: { fontSize: 12, color: '#6B7280' } }, ' 碳水')), e('div', null, e('span', { style: { fontWeight: 800, fontSize: 22, color: '#8B5CF6' } }, tdr.reduce((s, r) => s + r.fat, 0) + 'g'), e('span', { style: { fontSize: 12, color: '#6B7280' } }, ' 脂肪')))),
+    e('div', { className: 'tsw', style: { gap: 6 } }, MLT.map(m => e('button', { key: m.k, className: 'tbn' + (am === m.k ? ' ac' : ''), onClick: () => setAm(m.k) }, m.e + ' ' + m.l))),
+    tdr.filter(r => r.mealType === am).length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83C\uDF7D\uFE0F'), e('p', { style: { marginTop: 10 } }, '还没有' + (MLT.find(m => m.k === am)?.l || '') + '记录')) : tdr.filter(r => r.mealType === am).map(r => e('div', { key: r.id, className: 'li', style: { flexDirection: r.image ? 'column' : 'row', alignItems: r.image ? 'stretch' : 'center', padding: r.image ? '12px' : '14px 16px' } }, r.image ? e('img', { src: r.image, style: { width: '100%', height: 130, objectFit: 'cover', borderRadius: 10, marginBottom: 8 } }) : null, e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' } }, e('div', { className: 'il' }, e('div', { className: 'it' }, r.name), e('div', { className: 'is' }, r.calories + '千卡 · 蛋白' + r.protein + 'g · 碳水' + r.carbs + 'g · 脂肪' + r.fat + 'g'), r.ingredients.length > 0 && e('div', { style: { marginTop: 4 } }, r.ingredients.map((ing, i) => e('span', { key: i, className: 'tg tgg' }, ing)))), e('button', { className: 'bd', onClick: () => del(r.id) }, '删除')))),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    sh && e(Modal, { title: '添加食物', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e(ImageUpload, { value: f.image, onChange: (v) => setF({ ...f, image: v }), placeholder: '添加食物照片' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '餐类'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, MLT.map(m => e('button', { key: m.k, className: 'tbn' + (f.mealType === m.k ? ' ac' : ''), onClick: () => setF({ ...f, mealType: m.k }) }, m.e + ' ' + m.l)))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '食物名称 *'), e('input', { className: 'fi', value: f.name, onChange: ev => setF({ ...f, name: ev.target.value }), placeholder: '如: 鸡蛋牛奶燕麦' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '食材(逗号分隔)'), e('input', { className: 'fi', value: f.ingredients, onChange: ev => setF({ ...f, ingredients: ev.target.value }), placeholder: '鸡蛋,牛奶,燕麦' })),
+      e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '热量(千卡)'), e('input', { className: 'fi', type: 'number', value: f.calories, onChange: ev => setF({ ...f, calories: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '蛋白质(g)'), e('input', { className: 'fi', type: 'number', value: f.protein, onChange: ev => setF({ ...f, protein: ev.target.value }) }))),
+      e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '碳水(g)'), e('input', { className: 'fi', type: 'number', value: f.carbs, onChange: ev => setF({ ...f, carbs: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '脂肪(g)'), e('input', { className: 'fi', type: 'number', value: f.fat, onChange: ev => setF({ ...f, fat: ev.target.value }) }))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }) })),
+      e('button', { className: 'bp', onClick: save }, '保存')
+    )
+  );
+}
+
+function CountdownPage({ onNavigate }) {
+  const [c, setC] = useState(() => g('countdowns'));
+  const [sh, setSh] = useState(false);
+  const [f, setF] = useState({ title: '', targetDate: '', type: 'goal', notes: '' });
+  const srt = [...c].sort((a, b) => new Date(a.targetDate).getTime() - new Date(b.targetDate).getTime());
+  const toggle = (id) => { const l = c.map(cc => cc.id === id ? { ...cc, completed: !cc.completed } : cc); s('countdowns', l); setC(l); };
+  const save = () => { if (!f.title || !f.targetDate) return; const cd = { id: uid(), title: f.title, targetDate: f.targetDate, type: f.type, notes: f.notes, completed: false, createdAt: nw() }; const l = [...c, cd]; s('countdowns', l); setC(l); setSh(false); setF({ title: '', targetDate: '', type: 'goal', notes: '' }); };
+  const del = (id) => { const l = c.filter(cc => cc.id !== id); s('countdowns', l); setC(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '倒计时'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'tsw', style: { gap: 6 } }, CDTC.map(t => e('button', { key: t.k, className: 'tg', style: { background: t.c + '15', color: t.c, cursor: 'default', fontSize: 12, padding: '5px 12px' } }, t.l))),
+    srt.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\u23F0'), e('p', { style: { marginTop: 10 } }, '还没有任何倒计时')) : srt.map(cd => { const days = Math.max(0, Math.ceil((new Date(cd.targetDate).getTime() - Date.now()) / 86400000)); const dcolor = cd.completed ? '#10B981' : (days <= 3 ? '#EF4444' : days <= 7 ? '#F59E0B' : '#6366F1'); return e('div', { key: cd.id, className: 'li', onClick: () => toggle(cd.id) }, e('div', { className: 'il' }, e('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } }, e('span', { style: { fontSize: 28 } }, cd.type === 'goal' ? '\uD83C\uDFAF' : cd.type === 'event' ? '\uD83C\uDF89' : cd.type === 'deadline' ? '\uD83D\uDCC5' : '\uD83D\uDC96'), e('div', null, e('div', { className: 'it', style: { textDecoration: cd.completed ? 'line-through' : 'none' } }, cd.title), e('div', { className: 'is' }, cd.targetDate + (cd.notes ? ' · ' + cd.notes : ''))))), e('div', { style: { textAlign: 'right', flexShrink: 0 } }, e('div', { style: { fontSize: 20, fontWeight: 800, color: dcolor } }, cd.completed ? '\u2705' : (days + '\u5929')), e('button', { className: 'bd', style: { marginTop: 4, fontSize: 10 }, onClick: ev => { ev.stopPropagation(); del(cd.id); } }, '\u2715'))); }),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    sh && e(Modal, { title: '添加倒计时', onClose: () => setSh(false) }, e('div', { className: 'fg' }, e('label', { className: 'fl' }, '标题 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '如: 考驾照' })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类型'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, CDTC.map(t => e('button', { key: t.k, className: 'tbn' + (f.type === t.k ? ' ac' : ''), style: f.type === t.k ? { background: t.c, borderColor: t.c } : {}, onClick: () => setF({ ...f, type: t.k }) }, t.l)))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '目标日期 *'), e('input', { className: 'fi', type: 'date', value: f.targetDate, onChange: ev => setF({ ...f, targetDate: ev.targetDate }) })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }) })), e('button', { className: 'bp', onClick: save }, '保存'))
+  );
+}
+
+function CouplePage({ onNavigate }) {
+  const [evts, setEvts] = useState(() => g('couple'));
+  const [sh, setSh] = useState(false);
+  const [ann, setAnn] = useState(() => localStorage.getItem('cpl_ann') || '');
+  const [shAnn, setShAnn] = useState(false);
+  const [f, setF] = useState({ title: '', date: td(), type: 'date', description: '' });
+  let dtg = 0; if (ann) dtg = Math.max(0, Math.ceil((Date.now() - new Date(ann).getTime()) / 86400000));
+  const save = () => { if (!f.title) return; const ev = { id: uid(), title: f.title, date: f.date, type: f.type, description: f.description, createdAt: nw() }; const l = [...evts, ev]; s('couple', l); setEvts(l); setSh(false); setF({ title: '', date: td(), type: 'date', description: '' }); };
+  const del = (id) => { const l = evts.filter(ev => ev.id !== id); s('couple', l); setEvts(l); };
+  const srt = [...evts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const setA = (v) => { setAnn(v); localStorage.setItem('cpl_ann', v); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '情侣空间'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'cph' }, e('div', { className: 'cpa' }, '\uD83D\uDC95'), ann ? e('div', { onClick: () => setShAnn(true) }, e('div', { style: { fontSize: 28, fontWeight: 800, color: '#EC4899' } }, dtg), e('div', { style: { fontSize: 14, color: '#6B7280' } }, '我们已经在一起'), e('div', { style: { fontSize: 12, color: '#9CA3AF', marginTop: 2 } }, '从 ' + ann + ' 开始')) : e('div', { onClick: () => setShAnn(true), style: { cursor: 'pointer' } }, e('div', { style: { fontSize: 14, color: '#EC4899' } }, '点击设置纪念日 \uD83D\uDC9D'))),
+    e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '甜蜜记录'),
+    srt.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDC8C'), e('p', { style: { marginTop: 10 } }, '记录你们的甜蜜时刻吧')) : srt.map(ev => e('div', { key: ev.id, className: 'li' }, e('div', { className: 'il' }, e('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } }, e('span', { style: { fontSize: 24 } }, CPT.find(t => t.k === ev.type)?.e), e('div', null, e('div', { className: 'it' }, ev.title), e('div', { className: 'is' }, ev.date), ev.description && e('div', { style: { fontSize: 12, color: '#9CA3AF', marginTop: 2 } }, ev.description)))), e('button', { className: 'bd', onClick: () => del(ev.id) }, '删除'))),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    shAnn && e(Modal, { title: '设置纪念日', onClose: () => setShAnn(false) }, e('div', { className: 'fg' }, e('label', { className: 'fl' }, '在一起的日子'), e('input', { className: 'fi', type: 'date', value: ann, onChange: ev => setA(ev.target.value) })), e('button', { className: 'bp', onClick: () => setShAnn(false) }, '确定')),
+    sh && e(Modal, { title: '添加记录', onClose: () => setSh(false) }, e('div', { className: 'fg' }, e('label', { className: 'fl' }, '标题 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '如: 第一次看电影' })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类型'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, CPT.map(t => e('button', { key: t.k, className: 'tbn' + (f.type === t.k ? ' ac' : ''), onClick: () => setF({ ...f, type: t.k }) }, t.e + ' ' + t.l)))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '描述'), e('input', { className: 'fi', value: f.description, onChange: ev => setF({ ...f, description: ev.target.value }), placeholder: '甜蜜的描述...' })), e('button', { className: 'bp', onClick: save }, '保存'))
+  );
+}
+
+function SchedulePage({ onNavigate }) {
+  const [items, setItems] = useState(() => g('schedules'));
+  const [sh, setSh] = useState(false);
+  const [sd, setSd] = useState(td());
+  const [f, setF] = useState({ title: '', date: td(), time: '', type: 'personal', description: '', reminder: true });
+  const [cm, setCm] = useState(false);
+  const di = items.filter(i => i.date === sd).sort((a, b) => a.time.localeCompare(b.time));
+  const pn = di.filter(i => !i.completed); const dn = di.filter(i => i.completed);
+  const save = () => { if (!f.title || !f.time) return; const it = { id: uid(), title: f.title, date: f.date, time: f.time, type: f.type, description: f.description, completed: false, reminder: f.reminder, createdAt: nw() }; const l = [...items, it]; s('schedules', l); setItems(l); setSh(false); setF({ title: '', date: sd, time: '', type: 'personal', description: '', reminder: true }); };
+  const toggle = (id) => { const l = items.map(i => i.id === id ? { ...i, completed: !i.completed } : i); s('schedules', l); setItems(l); };
+  const del = (id) => { const l = items.filter(i => i.id !== id); s('schedules', l); setItems(l); };
+  const evDates = [...new Set(items.map(i => i.date))];
+  const y = parseInt(sd.slice(0, 4)), mn = parseInt(sd.slice(5, 7)) - 1;
+  const fd = new Date(y, mn, 1).getDay(), ld = new Date(y, mn + 1, 0).getDate();
+  const calDays = []; for (let i = 0; i < fd; i++) calDays.push(null); for (let i = 1; i <= ld; i++) calDays.push(i);
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '日程表'), e('div', { style: { width: 36 } })),
+    cm ? [
+      e('div', { key: 'nav', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 } }, e('button', { className: 'bsm', onClick: () => { const d = new Date(y, mn - 1, 1); setSd(d.toISOString().slice(0, 10)); } }, '\u25C0'), e('span', { style: { fontWeight: 700 } }, y + '年' + (mn + 1) + '月'), e('button', { className: 'bsm', onClick: () => { const d = new Date(y, mn + 1, 1); setSd(d.toISOString().slice(0, 10)); } }, '\u25B6')),
+      e('div', { key: 'cal', className: 'cal' }, ['日', '一', '二', '三', '四', '五', '六'].map(d => e('div', { key: d, className: 'cald' }, d)), calDays.map((d, i) => { if (!d) return e('div', { key: i, className: 'caln' }); const ds = y + '-' + String(mn + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); return e('div', { key: i, className: 'caln' + (sd === ds ? ' td' : '') + (evDates.includes(ds) ? ' ev' : ''), onClick: () => { setSd(ds); setCm(false); } }, d); })),
+      e('button', { key: 'back', className: 'bsm', style: { width: '100%', marginBottom: 8 }, onClick: () => setCm(false) }, '返回列表')
+    ] : [
+      e('div', { key: 'dt', className: 'cd', style: { display: 'flex', alignItems: 'center', gap: 8 }, onClick: () => setCm(true) }, e('span', { style: { fontSize: 28 } }, '\uD83D\uDCC5'), e('div', { style: { flex: 1 } }, e('div', { style: { fontWeight: 700, fontSize: 16 } }, sd), e('div', { style: { fontSize: 13, color: '#6B7280' } }, '待办' + pn.length + ' · 已完成' + dn.length + ' · 点击切换日期')), e('span', { style: { fontSize: 20, color: '#9CA3AF' } }, '\u25B6')),
+      di.length === 0 ? e('div', { key: 'em', className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDCC5'), e('p', { style: { marginTop: 10 } }, sd + ' 暂无日程')) : [
+        ...pn.map(it => e('div', { key: it.id, className: 'li', onClick: () => toggle(it.id) }, e('span', { className: 'st' }, it.time), e('div', { className: 'il', style: { marginLeft: 12 } }, e('div', { className: 'it' }, it.title), it.description && e('div', { className: 'is' }, it.description)), e('div', { style: { display: 'flex', gap: 4, alignItems: 'center' } }, e('span', { className: 'tg', style: { background: (SCT.find(t => t.k === it.type)?.c || '#6B7280') + '15', color: SCT.find(t => t.k === it.type)?.c || '#6B7280' } }, SCT.find(t => t.k === it.type)?.l || '其他'), e('button', { className: 'bd', style: { fontSize: 10, padding: '2px 8px' }, onClick: ev => { ev.stopPropagation(); del(it.id); } }, '\u2715')))),
+        dn.length > 0 && e('div', { key: 'done', style: { marginTop: 16 } }, e('div', { style: { fontWeight: 700, fontSize: 14, marginBottom: 8, color: '#6B7280' } }, '已完成'), dn.map(it => e('div', { key: it.id, className: 'li', style: { opacity: .5 }, onClick: () => toggle(it.id) }, e('span', { className: 'st' }, it.time), e('div', { className: 'il', style: { marginLeft: 12 } }, e('div', { className: 'it', style: { textDecoration: 'line-through' } }, it.title)), e('button', { className: 'bsm', onClick: ev => { ev.stopPropagation(); del(it.id); } }, '\u2715'))))
+      ]
+    ],
+    e('button', { className: 'ab', onClick: () => { setF({ ...f, date: sd }); setSh(true); } }, '+'),
+    sh && e(Modal, { title: '添加日程', onClose: () => setSh(false) }, e('div', { className: 'fg' }, e('label', { className: 'fl' }, '标题 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '日程标题' })), e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '日期 *'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '时间 *'), e('input', { className: 'fi', type: 'time', value: f.time, onChange: ev => setF({ ...f, time: ev.target.value }) }))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类型'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, SCT.map(t => e('button', { key: t.k, className: 'tbn' + (f.type === t.k ? ' ac' : ''), style: f.type === t.k ? { background: t.c, borderColor: t.c } : {}, onClick: () => setF({ ...f, type: t.k }) }, t.l)))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '描述'), e('input', { className: 'fi', value: f.description, onChange: ev => setF({ ...f, description: ev.target.value }) })), e('div', { className: 'fg', style: { display: 'flex', alignItems: 'center', gap: 8 } }, e('input', { type: 'checkbox', checked: f.reminder, onChange: ev => setF({ ...f, reminder: ev.target.checked }) }), e('label', { className: 'fl', style: { margin: 0 } }, '开启提醒')), e('button', { className: 'bp', onClick: save }, '保存'))
+  );
+}
+
+function FinancePage({ onNavigate }) {
+  const [recs, setRecs] = useState(() => g('finance'));
+  const [sh, setSh] = useState(false);
+  const [vt, setVt] = useState('expense');
+  const [f, setF] = useState({ type: 'expense', category: '餐饮', amount: '', date: td(), description: '' });
+  const flt = recs.filter(r => r.type === vt).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const ti = recs.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+  const te = recs.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+  const tm = new Date().toISOString().slice(0, 7);
+  const me = recs.filter(r => r.type === 'expense' && r.date.startsWith(tm)).reduce((s, r) => s + r.amount, 0);
+  const mi = recs.filter(r => r.type === 'income' && r.date.startsWith(tm)).reduce((s, r) => s + r.amount, 0);
+  const save = () => { if (!f.amount) return; const rec = { id: uid(), type: f.type, category: f.category, amount: Number(f.amount), date: f.date, description: f.description, createdAt: nw() }; const l = [...recs, rec]; s('finance', l); setRecs(l); setSh(false); setF({ type: vt, category: vt === 'expense' ? '餐饮' : '工资', amount: '', date: td(), description: '' }); };
+  const del = (id) => { const l = recs.filter(r => r.id !== id); s('finance', l); setRecs(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '记账本'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'g2' }, e('div', { className: 'cs' }, e('div', { className: 'sv', style: { color: '#EF4444' } }, '\u00A5' + me.toLocaleString()), e('div', { className: 'sl' }, '本月支出')), e('div', { className: 'cs' }, e('div', { className: 'sv', style: { color: '#10B981' } }, '\u00A5' + mi.toLocaleString()), e('div', { className: 'sl' }, '本月收入')), e('div', { className: 'cs' }, e('div', { className: 'sv' }, '\u00A5' + te.toLocaleString()), e('div', { className: 'sl' }, '累计支出')), e('div', { className: 'cs' }, e('div', { className: 'sv' }, '\u00A5' + ti.toLocaleString()), e('div', { className: 'sl' }, '累计收入'))),
+    e('div', { style: { display: 'flex', gap: 8, marginBottom: 16 } }, e('button', { className: 'tbn' + (vt === 'expense' ? ' ac' : ''), style: { flex: 1 }, onClick: () => setVt('expense') }, '\uD83D\uDCE4 支出'), e('button', { className: 'tbn' + (vt === 'income' ? ' ac' : ''), style: { flex: 1 }, onClick: () => setVt('income') }, '\uD83D\uDCE5 收入')),
+    flt.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDCB0'), e('p', { style: { marginTop: 10 } }, '暂无' + (vt === 'expense' ? '支出' : '收入') + '记录')) : flt.map(r => e('div', { key: r.id, className: 'li' }, e('div', { className: 'il' }, e('div', { className: 'it' }, r.category), e('div', { className: 'is' }, r.date + (r.description ? ' · ' + r.description : ''))), e('div', { style: { textAlign: 'right' } }, e('div', { className: 'ir', style: { color: r.type === 'expense' ? '#EF4444' : '#10B981' } }, (r.type === 'expense' ? '-' : '+') + '\u00A5' + r.amount.toLocaleString()), e('button', { className: 'bd', style: { fontSize: 10, padding: '2px 8px', marginTop: 2 }, onClick: () => del(r.id) }, '删除')))),
+    e('button', { className: 'ab', onClick: () => { setF({ type: vt, category: vt === 'expense' ? '餐饮' : '工资', amount: '', date: td(), description: '' }); setSh(true); } }, '+'),
+    sh && e(Modal, { title: '添加记录', onClose: () => setSh(false) }, e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类型'), e('div', { style: { display: 'flex', gap: 8 } }, e('button', { className: 'tbn' + (f.type === 'expense' ? ' ac' : ''), style: { flex: 1, ...(f.type === 'expense' ? { background: '#EF4444', borderColor: '#EF4444' } : {}) }, onClick: () => setF({ ...f, type: 'expense', category: '餐饮' }) }, '支出'), e('button', { className: 'tbn' + (f.type === 'income' ? ' ac' : ''), style: { flex: 1, ...(f.type === 'income' ? { background: '#10B981', borderColor: '#10B981' } : {}) }, onClick: () => setF({ ...f, type: 'income', category: '工资' }) }, '收入'))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类别'), e('select', { className: 'fs', value: f.category, onChange: ev => setF({ ...f, category: ev.target.value }) }, (f.type === 'expense' ? EC : IC).map(c => e('option', { key: c, value: c }, c)))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '金额 (\u00A5) *'), e('input', { className: 'fi', type: 'number', value: f.amount, onChange: ev => setF({ ...f, amount: ev.target.value }), placeholder: '0.00' })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.description, onChange: ev => setF({ ...f, description: ev.target.value }) })), e('button', { className: 'bp', onClick: save }, '保存'))
+  );
+}
+
+function BodyPage({ onNavigate }) {
+  const [mts, setMts] = useState(() => g('bodyMetrics'));
+  const [sh, setSh] = useState(false);
+  const [f, setF] = useState({ date: td(), weight: '', height: '170', bodyFat: '', chest: '', waist: '', hip: '', notes: '' });
+  const srt = [...mts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const lt = srt[0];
+  const getBmi = (b) => { if (b < 18.5) return { t: '偏瘦', c: '#F59E0B' }; if (b < 24) return { t: '标准', c: '#10B981' }; if (b < 28) return { t: '偏胖', c: '#F59E0B' }; return { t: '肥胖', c: '#EF4444' }; };
+  const save = () => { if (!f.weight || !f.height) return; const h = Number(f.height) / 100; const w = Number(f.weight); const bmi = Math.round((w / (h * h)) * 10) / 10; const mt = { id: uid(), date: f.date, weight: w, height: Number(f.height), bmi, bodyFat: f.bodyFat ? Number(f.bodyFat) : undefined, chest: f.chest ? Number(f.chest) : undefined, waist: f.waist ? Number(f.waist) : undefined, hip: f.hip ? Number(f.hip) : undefined, notes: f.notes, createdAt: nw() }; const l = [...mts, mt]; s('bodyMetrics', l); setMts(l); setSh(false); setF({ date: td(), weight: '', height: '170', bodyFat: '', chest: '', waist: '', hip: '', notes: '' }); };
+  const del = (id) => { const l = mts.filter(m => m.id !== id); s('bodyMetrics', l); setMts(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '身体数据'), e('div', { style: { width: 36 } })),
+    lt && e('div', { className: 'cd' }, e('div', { style: { fontSize: 14, color: '#6B7280', marginBottom: 10, fontWeight: 500 } }, '最新记录 · ' + lt.date), e('div', { style: { display: 'flex', gap: 20, flexWrap: 'wrap' } }, e('div', null, e('span', { style: { fontWeight: 800, fontSize: 28 } }, lt.weight), e('span', { style: { fontSize: 14, color: '#6B7280' } }, ' kg')), lt.bmi && e('div', null, e('span', { style: { fontWeight: 800, fontSize: 28 } }, lt.bmi), e('span', { style: { fontSize: 14, color: '#6B7280' } }, ' BMI '), e('span', { className: 'tg', style: { background: getBmi(lt.bmi).c + '15', color: getBmi(lt.bmi).c } }, getBmi(lt.bmi).t)))),
+    e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '历史记录'),
+    srt.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDCCF'), e('p', { style: { marginTop: 10 } }, '还没有身体数据记录')) : srt.map(mt => e('div', { key: mt.id, className: 'li' }, e('div', { className: 'il' }, e('div', { className: 'it' }, mt.weight + 'kg · BMI ' + mt.bmi), e('div', { className: 'is' }, mt.date + (mt.bodyFat ? ' · 体脂' + mt.bodyFat + '%' : '') + (mt.waist ? ' · 腰围' + mt.waist + 'cm' : ''))), e('button', { className: 'bd', onClick: () => del(mt.id) }, '删除'))),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    sh && e(Modal, { title: '记录身体数据', onClose: () => setSh(false) }, e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '体重(kg) *'), e('input', { className: 'fi', type: 'number', value: f.weight, onChange: ev => setF({ ...f, weight: ev.target.value }), step: '0.1' })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '身高(cm) *'), e('input', { className: 'fi', type: 'number', value: f.height, onChange: ev => setF({ ...f, height: ev.target.value }) }))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '体脂率(%)'), e('input', { className: 'fi', type: 'number', value: f.bodyFat, onChange: ev => setF({ ...f, bodyFat: ev.target.value }), step: '0.1' })), e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '胸围(cm)'), e('input', { className: 'fi', type: 'number', value: f.chest, onChange: ev => setF({ ...f, chest: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '腰围(cm)'), e('input', { className: 'fi', type: 'number', value: f.waist, onChange: ev => setF({ ...f, waist: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '臀围(cm)'), e('input', { className: 'fi', type: 'number', value: f.hip, onChange: ev => setF({ ...f, hip: ev.target.value }) }))), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })), e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }) })), e('button', { className: 'bp', onClick: save }, '保存'))
+  );
+}
+
+function HabitsPage({ onNavigate }) {
+  const [hbs, setHbs] = useState(() => { const d = g('habits'); if (d.length === 0) { const init = HP.map(h => ({ id: uid(), name: h.n, icon: h.ic, color: h.c, target: h.t, unit: h.u, progress: 0, date: td(), createdAt: nw(), isDefault: true })); s('habits', init); return init; } return d; });
+  const [sh, setSh] = useState(false);
+  const [cf, setCf] = useState({ name: '', icon: '✅', target: 1, unit: '次', color: '#007AFF' });
+  const dt = td();
+  const tdh = hbs.filter(h => h.date === dt);
+  const inc = (id) => { const l = hbs.map(h => h.id === id ? { ...h, progress: Math.min(h.progress + 1, h.target) } : h); s('habits', l); setHbs(l); };
+  const dec = (id) => { const l = hbs.map(h => h.id === id ? { ...h, progress: Math.max(h.progress - 1, 0) } : h); s('habits', l); setHbs(l); };
+  const reset = () => { const l = hbs.map(h => ({ ...h, progress: 0, date: dt })); s('habits', l); setHbs(l); };
+  const addHabit = () => {
+    if (!cf.name.trim()) return;
+    const h = { id: uid(), name: cf.name.trim(), icon: cf.icon, color: cf.color, target: Number(cf.target) || 1, unit: cf.unit || '次', progress: 0, date: dt, createdAt: nw(), isDefault: false };
+    const l = [...hbs, h]; s('habits', l); setHbs(l);
+    setSh(false); setCf({ name: '', icon: '✅', target: 1, unit: '次', color: '#007AFF' });
+  };
+  const delHabit = (id) => { const l = hbs.filter(h => h.id !== id); s('habits', l); setHbs(l); };
+  const ICONS = ['✅','💧','📖','🏃','🌙','🧘','📚','🎯','💪','🍎','✍️','🎵','🧹','💊','🚭','📵','🎨','🌿','🛏️','☕'];
+  const UNITS = ['次','分钟','杯','页','公里','小时','组','个'];
+  const COLORS = ['#007AFF','#34C759','#FF9500','#FF3B30','#5856D6','#FF2D55','#00C7BE','#AF52DE','#FF9F0A','#5AC8FA'];
+
+  const renderHabit = (h) => {
+    const pct = Math.round((h.progress / h.target) * 100);
+    return e('div', { key: h.id, className: 'li' },
+      e('div', { className: 'il' },
+        e('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+          e('span', { style: { fontSize: 24 } }, h.icon),
+          e('div', null,
+            e('div', { className: 'it' }, h.name),
+            e('div', { className: 'is' }, h.progress + ' / ' + h.target + ' ' + h.unit),
+            e('div', { className: 'pb' },
+              e('div', { className: 'pf', style: { width: pct + '%', background: h.color } })
+            )
+          )
+        ),
+        e('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
+          e('button', { className: 'bsm', style: { fontSize: 16, width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }, onClick: () => dec(h.id) }, '-'),
+          e('span', { style: { fontWeight: 700, minWidth: 22, textAlign: 'center', fontSize: 15 } }, h.progress),
+          e('button', { className: 'bsm', style: { fontSize: 16, width: 32, height: 32, borderRadius: '50%', background: h.progress >= h.target ? 'var(--s)' : 'var(--p)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }, onClick: () => inc(h.id) }, h.progress >= h.target ? '\u2713' : '+')
+        ),
+        !h.isDefault && e('button', { className: 'bd', style: { fontSize: 10, padding: '2px 8px', marginLeft: 4 }, onClick: () => delHabit(h.id) }, '\u2715')
+      )
+    );
+  };
+  const habitsList = tdh.length === 0
+    ? e('div', { className: 'em' },
+        e('div', { style: { fontSize: 48, opacity: .4 } }, '\u2705'),
+        e('p', { style: { marginTop: 10 } }, '加载中...')
+      )
+    : tdh.map(renderHabit);
+
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '习惯打卡'), e('div', { style: { width: 32 } })),
+    e('div', { className: 'cd', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } }, e('span', { style: { fontSize: 15, color: 'var(--ts)' } }, dt), e('button', { className: 'bsm', onClick: reset, style: { color: 'var(--p)' } }, '重置今日')),
+    habitsList,
+    e('div', { style: { marginTop: 20 } },
+      e('button', { className: 'bp', style: { width: 'auto', margin: '0 auto', display: 'block', padding: '12px 32px', background: 'var(--s)' }, onClick: () => { setSh(true); setCf({ name: '', icon: '✅', target: 1, unit: '次', color: '#007AFF' }); } }, '+ 添加习惯')
+    ),
+    sh && e(Modal, { title: '添加习惯', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '习惯名称 *'), e('input', { className: 'fi', value: cf.name, onChange: ev => setCf({ ...cf, name: ev.target.value }), placeholder: '例如：每天喝8杯水' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '图标'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } },
+        ICONS.map(ic => e('button', { key: ic, className: 'ex-chip' + (cf.icon === ic ? ' ac' : ''), onClick: () => setCf({ ...cf, icon: ic }), style: { fontSize: 19, padding: '5px 10px' } }, ic))
+      )),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '颜色'), e('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap' } },
+        COLORS.map(c => e('button', { key: c, className: 'ex-chip' + (cf.color === c ? ' ac' : ''), onClick: () => setCf({ ...cf, color: c }), style: { background: cf.color === c ? c : 'transparent', color: cf.color === c ? '#fff' : c, width: 32, height: 32, borderRadius: '50%', border: cf.color !== c ? '2px solid ' + c : 'none', padding: 0, fontSize: 0 } }, ''))
+      )),
+      e('div', { style: { display: 'flex', gap: 10 } },
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '目标值'), e('input', { className: 'fi', type: 'number', value: cf.target, onChange: ev => setCf({ ...cf, target: ev.target.value }), min: 1 })),
+        e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '单位'), e('select', { className: 'fs', value: cf.unit, onChange: ev => setCf({ ...cf, unit: ev.target.value }) },
+          UNITS.map(u => e('option', { key: u, value: u }, u))
+        ))
+      ),
+      e('button', { className: 'bp', onClick: addHabit }, '添加习惯')
+    )
+  );
+}
+
+function MoodPage({ onNavigate }) {
+  const [rcds, setRcds] = useState(() => g('moods'));
+  const [sh, setSh] = useState(false);
+  const [f, setF] = useState({ mood: 'happy', content: '', date: td(), image: '' });
+  const dt = td(); const tdm = rcds.find(r => r.date === dt);
+  const srt = [...rcds].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const save = () => { const rec = { id: uid(), mood: f.mood, content: f.content, date: f.date, image: f.image || '', createdAt: nw() }; const l = [...rcds.filter(r => r.date !== f.date), rec]; s('moods', l); setRcds(l); setSh(false); setF({ mood: 'happy', content: '', date: td(), image: '' }); };
+  const del = (id) => { const l = rcds.filter(r => r.id !== id); s('moods', l); setRcds(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '心情日记'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'cd', style: { textAlign: 'center' } }, e('div', { style: { fontSize: 14, color: '#6B7280', marginBottom: 10, fontWeight: 500 } }, '今日心情'), tdm ? e('div', null, e('div', { style: { fontSize: 52 } }, MOODS.find(m => m.k === tdm.mood)?.e), e('div', { style: { fontSize: 16, fontWeight: 700, marginTop: 4 } }, MOODS.find(m => m.k === tdm.mood)?.l), tdm.content && e('div', { style: { fontSize: 13, color: '#6B7280', marginTop: 4 } }, tdm.content)) : e('div', null, e('div', { style: { fontSize: 52, color: '#D1D5DB' } }, '\uD83D\uDE10'), e('div', { style: { fontSize: 14, color: '#9CA3AF', marginTop: 4 } }, '今天还没有记录心情'), e('button', { className: 'bp', style: { width: 'auto', margin: '12px auto 0', display: 'inline-block' }, onClick: () => { setF({ mood: 'happy', content: '', date: dt, image: '' }); setSh(true); } }, '记录心情'))),
+    e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '心情日记'),
+    srt.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDE0A'), e('p', { style: { marginTop: 10 } }, '还没有心情记录')) : srt.map(r => e('div', { key: r.id, className: 'feed-card' },
+      e('div', { className: 'feed-hd' },
+        e('span', { className: 'feed-emoji' }, MOODS.find(m => m.k === r.mood)?.e),
+        e('div', null, e('div', { style: { fontWeight: 700, fontSize: 15 } }, MOODS.find(m => m.k === r.mood)?.l), e('div', { className: 'feed-date' }, r.date))
+      ),
+      (r.content || r.image) && e('div', { className: 'feed-body' },
+        r.content && e('div', { className: 'feed-text' }, r.content),
+        r.image && e('img', { className: 'feed-img', src: r.image, alt: 'mood' })
+      ),
+      e('div', { className: 'feed-ft' },
+        e('button', { className: 'bd', style: { fontSize: 11, padding: '4px 12px' }, onClick: () => del(r.id) }, '删除')
+      )
+    )),
+    e('button', { className: 'ab', onClick: () => { setF({ mood: 'happy', content: '', date: td(), image: '' }); setSh(true); } }, '+'),
+    sh && e(Modal, { title: '记录心情', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e(ImageUpload, { value: f.image, onChange: (v) => setF({ ...f, image: v }), placeholder: '添加心情照片(朋友圈风格)' })),
+      e('div', { className: 'ms' }, MOODS.map(m => e('div', { key: m.k, className: 'mo2' + (f.mood === m.k ? ' sl2' : ''), onClick: () => setF({ ...f, mood: m.k }) }, m.e))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '想说点什么'), e('input', { className: 'fi', value: f.content, onChange: ev => setF({ ...f, content: ev.target.value }), placeholder: '记录下此刻的心情...' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })),
+      e('button', { className: 'bp', onClick: save }, '保存')
+    )
+  );
+}
+
+function ReadingPage({ onNavigate }) {
+  const [books, setBooks] = useState(() => g('reading'));
+  const [sh, setSh] = useState(false);
+  const [eid, setEid] = useState(null);
+  const [f, setF] = useState({ title: '', author: '', rating: '0', startDate: td(), finishDate: '', status: 'reading', notes: '', image: '' });
+  const srt = [...books].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+  const reading = srt.filter(b => b.status === 'reading');
+  const done = srt.filter(b => b.status === 'done');
+  const save = () => { if (!f.title) return; const b = { id: eid || uid(), title: f.title, author: f.author, rating: Number(f.rating) || 0, startDate: f.startDate, finishDate: f.finishDate, status: f.status, notes: f.notes, image: f.image || '', createdAt: nw() }; const l = eid ? books.map(bb => bb.id === eid ? b : bb) : [...books, b]; s('reading', l); setBooks(l); setSh(false); reset(); };
+  const del = (id) => { const l = books.filter(b => b.id !== id); s('reading', l); setBooks(l); };
+  const edit = (b) => { setEid(b.id); setF({ title: b.title, author: b.author || '', rating: String(b.rating || 0), startDate: b.startDate || td(), finishDate: b.finishDate || '', status: b.status || 'reading', notes: b.notes || '', image: b.image || '' }); setSh(true); };
+  const reset = () => { setF({ title: '', author: '', rating: '0', startDate: td(), finishDate: '', status: 'reading', notes: '', image: '' }); setEid(null); };
+  const stars = (r) => { const arr = []; for (let i = 1; i <= 5; i++) arr.push(i); return arr.map(i => e('span', { key: i, className: 'rating-star' + (i <= (r||0) ? ' on' : ''), style: { fontSize: 16 } }, '\u2605')); };
+  const statusLabel = { reading: '在读', done: '已读完', plan: '想读' };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '读书笔记'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'g2' },
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, reading.length), e('div', { className: 'sl' }, '在读')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, done.length), e('div', { className: 'sl' }, '已读完')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, srt.length), e('div', { className: 'sl' }, '总计')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, done.reduce((s,b) => s + b.rating, 0)), e('div', { className: 'sl' }, '总评分'))
+    ),
+    reading.length > 0 && e('div', null, e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '在读'), reading.map(b => e('div', { key: b.id, className: 'li', onClick: () => edit(b), style: { flexDirection: b.image ? 'column' : 'row', alignItems: b.image ? 'stretch' : 'center', padding: b.image ? '12px' : '14px 16px' } }, b.image ? e('img', { src: b.image, style: { width: '100%', height: 120, objectFit: 'cover', borderRadius: 10, marginBottom: 8 } }) : null, e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' } }, e('div', { className: 'il' }, e('div', { className: 'it' }, '\uD83D\uDCD6 ' + b.title), e('div', { className: 'is' }, b.author + ' · ' + b.startDate)), e('div', { style: { textAlign: 'right' } }, e('span', { className: 'tg tb' }, '在读'), e('button', { className: 'bd', style: { display: 'block', marginTop: 4, fontSize: 10 }, onClick: ev => { ev.stopPropagation(); del(b.id); } }, '删除')))))),
+    done.length > 0 && e('div', { style: { marginTop: 16 } }, e('div', { style: { fontWeight: 700, fontSize: 16, marginBottom: 10 } }, '已读完'), done.map(b => e('div', { key: b.id, className: 'li', onClick: () => edit(b), style: { opacity: .8, flexDirection: b.image ? 'column' : 'row', alignItems: b.image ? 'stretch' : 'center', padding: b.image ? '12px' : '14px 16px' } }, b.image ? e('img', { src: b.image, style: { width: '100%', height: 120, objectFit: 'cover', borderRadius: 10, marginBottom: 8 } }) : null, e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' } }, e('div', { className: 'il' }, e('div', { className: 'it' }, '\uD83D\uDCD6 ' + b.title), e('div', { className: 'is' }, b.author + ' · ' + b.finishDate), stars(b.rating)), e('button', { className: 'bd', style: { flexShrink: 0, marginLeft: 8 }, onClick: ev => { ev.stopPropagation(); del(b.id); } }, '删除'))))),
+    reading.length === 0 && done.length === 0 && e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83D\uDCDA'), e('p', { style: { marginTop: 10 } }, '还没有读书记录，快来添加吧')),
+    e('button', { className: 'ab', onClick: () => { reset(); setSh(true); } }, '+'),
+    sh && e(Modal, { title: (eid ? '编辑' : '添加') + '书籍', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e(ImageUpload, { value: f.image, onChange: (v) => setF({ ...f, image: v }), placeholder: '添加书籍封面' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '书名 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '书籍名称' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '作者'), e('input', { className: 'fi', value: f.author, onChange: ev => setF({ ...f, author: ev.target.value }), placeholder: '作者' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '状态'), e('div', { style: { display: 'flex', gap: 6 } }, [{ k: 'reading', l: '在读' }, { k: 'done', l: '已读完' }, { k: 'plan', l: '想读' }].map(s => e('button', { key: s.k, className: 'tbn' + (f.status === s.k ? ' ac' : ''), onClick: () => setF({ ...f, status: s.k }) }, s.l)))),
+      e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '开始日期'), e('input', { className: 'fi', type: 'date', value: f.startDate, onChange: ev => setF({ ...f, startDate: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '读完日期'), e('input', { className: 'fi', type: 'date', value: f.finishDate, onChange: ev => setF({ ...f, finishDate: ev.target.value }) }))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '评分'), e('div', { style: { display: 'flex', gap: 4 } }, [1,2,3,4,5].map(i => e('span', { key: i, className: 'rating-star' + (i <= Number(f.rating||0) ? ' on' : ''), onClick: () => setF({ ...f, rating: String(i) }) }, '\u2605')))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '笔记'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }), placeholder: '读书心得...' })),
+      e('button', { className: 'bp', onClick: save }, eid ? '更新' : '添加')
+    )
+  );
+}
+
+function MediaPage({ onNavigate }) {
+  const [entries, setEntries] = useState(() => g('media'));
+  const [sh, setSh] = useState(false);
+  const [tab, setTab] = useState('movie');
+  const [f, setF] = useState({ title: '', type: 'movie', rating: '0', date: td(), notes: '', image: '' });
+  const filtered = entries.filter(e => e.type === tab).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const save = () => { if (!f.title) return; const en = { id: uid(), title: f.title, type: f.type, rating: Number(f.rating) || 0, date: f.date, notes: f.notes, image: f.image || '', createdAt: nw() }; const l = [...entries, en]; s('media', l); setEntries(l); setSh(false); setF({ title: '', type: tab, rating: '0', date: td(), notes: '', image: '' }); };
+  const del = (id) => { const l = entries.filter(e => e.id !== id); s('media', l); setEntries(l); };
+  const stars = (r) => { const arr = []; for (let i = 1; i <= 5; i++) arr.push(i); return arr.map(i => e('span', { key: i, className: 'rating-star' + (i <= (r||0) ? ' on' : ''), style: { fontSize: 14 } }, '\u2605')); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '影音记录'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'tsw', style: { gap: 6 } }, MEDIA_TYPES.map(m => e('button', { key: m.k, className: 'tbn' + (tab === m.k ? ' ac' : ''), onClick: () => setTab(m.k) }, m.e + ' ' + m.l))),
+    e('div', { className: 'g2', style: { marginBottom: 12 } },
+      MEDIA_TYPES.map(m => { const cnt = entries.filter(e => e.type === m.k).length; return e('div', { key: m.k, className: 'cs' }, e('div', { className: 'sv', style: { fontSize: 22 } }, cnt), e('div', { className: 'sl' }, m.l)); })
+    ),
+    filtered.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83C\uDFAC'), e('p', { style: { marginTop: 10 } }, '还没有' + (MEDIA_TYPES.find(m => m.k === tab)?.l || '') + '记录')) : filtered.map(en => e('div', { key: en.id, className: 'li', style: { flexDirection: en.image ? 'column' : 'row', alignItems: en.image ? 'stretch' : 'center', padding: en.image ? '12px' : '14px 16px' } }, en.image ? e('img', { src: en.image, style: { width: '100%', height: 120, objectFit: 'cover', borderRadius: 10, marginBottom: 8 } }) : null, e('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' } }, e('div', { className: 'il' }, e('div', { className: 'it' }, (MEDIA_TYPES.find(m => m.k === en.type)?.e || '') + ' ' + en.title), e('div', { className: 'is' }, en.date), stars(en.rating)), e('button', { className: 'bd', style: { flexShrink: 0, marginLeft: 8 }, onClick: () => del(en.id) }, '删除')))),
+    e('button', { className: 'ab', onClick: () => { setF({ ...f, type: tab }); setSh(true); } }, '+'),
+    sh && e(Modal, { title: '添加记录', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e(ImageUpload, { value: f.image, onChange: (v) => setF({ ...f, image: v }), placeholder: '添加海报/封面' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '标题 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '影音名称' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类型'), e('div', { style: { display: 'flex', gap: 6 } }, MEDIA_TYPES.map(m => e('button', { key: m.k, className: 'tbn' + (f.type === m.k ? ' ac' : ''), onClick: () => setF({ ...f, type: m.k }) }, m.e + ' ' + m.l)))),
+      e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '日期'), e('input', { className: 'fi', type: 'date', value: f.date, onChange: ev => setF({ ...f, date: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '评分'), e('div', { style: { display: 'flex', gap: 2 } }, [1,2,3,4,5].map(i => e('span', { key: i, className: 'rating-star' + (i <= Number(f.rating||0) ? ' on' : ''), onClick: () => setF({ ...f, rating: String(i) }) }, '\u2605'))))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }), placeholder: '观后感...' })),
+      e('button', { className: 'bp', onClick: save }, '保存')
+    )
+  );
+}
+
+function GoalsPage({ onNavigate }) {
+  const [goals, setGoals] = useState(() => g('goals'));
+  const [sh, setSh] = useState(false);
+  const [f, setF] = useState({ title: '', category: 'health', deadline: '', progress: '0', status: 'active', notes: '' });
+  const active = goals.filter(g => g.status === 'active');
+  const done = goals.filter(g => g.status === 'done');
+  const save = () => { if (!f.title) return; const g = { id: uid(), title: f.title, category: f.category, deadline: f.deadline, progress: Number(f.progress) || 0, status: f.status, notes: f.notes, createdAt: nw() }; const l = [...goals, g]; s('goals', l); setGoals(l); setSh(false); setF({ title: '', category: 'health', deadline: '', progress: '0', status: 'active', notes: '' }); };
+  const del = (id) => { const l = goals.filter(g => g.id !== id); s('goals', l); setGoals(l); };
+  const updateProgress = (id, p) => { const l = goals.map(g => g.id === id ? { ...g, progress: Math.min(100, Math.max(0, p)), status: p >= 100 ? 'done' : g.status } : g); s('goals', l); setGoals(l); };
+  return e('div', { className: 'page' },
+    e('div', { className: 'hd' }, e('button', { className: 'bb', onClick: () => onNavigate('sections') }, '\u2190'), e('h2', { className: 'pt', style: { margin: 0, fontSize: 18 } }, '目标管理'), e('div', { style: { width: 36 } })),
+    e('div', { className: 'g2' },
+      e('div', { className: 'cs' }, e('div', { className: 'sv', style: { color: '#6366F1' } }, active.length), e('div', { className: 'sl' }, '进行中')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv', style: { color: '#10B981' } }, done.length), e('div', { className: 'sl' }, '已完成')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, goals.length), e('div', { className: 'sl' }, '总计')),
+      e('div', { className: 'cs' }, e('div', { className: 'sv' }, Math.round(goals.filter(g => g.status === 'active').reduce((s, g) => s + g.progress, 0) / Math.max(1, active.length)) + '%'), e('div', { className: 'sl' }, '平均进度'))
+    ),
+    active.length === 0 ? e('div', { className: 'em' }, e('div', { style: { fontSize: 52, opacity: .5 } }, '\uD83C\uDFAF'), e('p', { style: { marginTop: 10 } }, '还没有目标，快来设定吧')) : active.map(g => {
+      const cat = GOAL_CAT.find(c => c.k === g.category);
+      return e('div', { key: g.id, className: 'li' },
+        e('div', { className: 'il', style: { flex: 1 } },
+          e('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+            e('span', { style: { fontSize: 24 } }, cat?.e),
+            e('div', { className: 'it' }, g.title),
+            g.deadline && e('span', { className: 'tg', style: { background: '#FEF3C7', color: '#F59E0B', flexShrink: 0 } }, g.deadline)
+          ),
+          e('div', { className: 'pb', style: { marginTop: 8 } }, e('div', { className: 'pf', style: { width: g.progress + '%', background: cat?.c || '#6366F1' } })),
+          e('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 } },
+            e('span', { className: 'is' }, g.progress + '%'),
+            e('div', { style: { display: 'flex', gap: 4 } },
+              e('button', { className: 'bsm', style: { fontSize: 12, padding: '2px 8px' }, onClick: () => updateProgress(g.id, g.progress - 5) }, '-5%'),
+              e('button', { className: 'bsm', style: { fontSize: 12, padding: '2px 8px' }, onClick: () => updateProgress(g.id, g.progress + 5) }, '+5%')
+            )
+          )
+        ),
+        e('button', { className: 'bd', style: { flexShrink: 0, marginLeft: 8, alignSelf: 'flex-start' }, onClick: () => del(g.id) }, '删除')
+      );
+    }),
+    done.length > 0 && e('div', { style: { marginTop: 16 } }, e('div', { style: { fontWeight: 700, fontSize: 14, marginBottom: 8, color: '#6B7280' } }, '已完成'), done.map(g => e('div', { key: g.id, className: 'li', style: { opacity: .6 } }, e('div', { className: 'il' }, e('div', { className: 'it', style: { textDecoration: 'line-through' } }, '\u2705 ' + g.title)), e('button', { className: 'bd', onClick: () => del(g.id) }, '删除')))),
+    e('button', { className: 'ab', onClick: () => setSh(true) }, '+'),
+    sh && e(Modal, { title: '添加目标', onClose: () => setSh(false) },
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '目标名称 *'), e('input', { className: 'fi', value: f.title, onChange: ev => setF({ ...f, title: ev.target.value }), placeholder: '如: 减重5kg' })),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '类别'), e('div', { style: { display: 'flex', gap: 6, flexWrap: 'wrap' } }, GOAL_CAT.map(c => e('button', { key: c.k, className: 'tbn' + (f.category === c.k ? ' ac' : ''), onClick: () => setF({ ...f, category: c.k }) }, c.e + ' ' + c.l)))),
+      e('div', { style: { display: 'flex', gap: 8 } }, e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '截止日期'), e('input', { className: 'fi', type: 'date', value: f.deadline, onChange: ev => setF({ ...f, deadline: ev.target.value }) })), e('div', { className: 'fg', style: { flex: 1 } }, e('label', { className: 'fl' }, '进度(%)'), e('input', { className: 'fi', type: 'number', value: f.progress, min: '0', max: '100', onChange: ev => setF({ ...f, progress: ev.target.value }) }))),
+      e('div', { className: 'fg' }, e('label', { className: 'fl' }, '备注'), e('input', { className: 'fi', value: f.notes, onChange: ev => setF({ ...f, notes: ev.target.value }) })),
+      e('button', { className: 'bp', onClick: save }, '保存')
+    )
+  );
+}
+
+function App() {
+  const [pg, setPg] = useState('home');
+  const pages = { home: Home, sections: SectionsPage, me: MePage, sports: SportsPage, recipes: RecipesPage, items: ItemsPage, countdown: CountdownPage, couple: CouplePage, schedule: SchedulePage, finance: FinancePage, body: BodyPage, habits: HabitsPage, mood: MoodPage, reading: ReadingPage, media: MediaPage, goals: GoalsPage };
+  const Page = pages[pg] || Home;
+  useEffect(() => { window._loadStatus.app = true; checkAllLoaded(); }, []);
+  const mainTabs = ['home', 'sections', 'me'];
+  const tabs = [
+    { k: 'home', l: '主页', e: '🏠' },
+    { k: 'sections', l: '板块', e: '📋' },
+    { k: 'me', l: '我的', e: '👤' }
+  ];
+  return e('div', { className: 'app' },
+    e('div', { className: 'app-content' },
+      e(Page, { onNavigate: setPg })
+    ),
+    e('div', { className: 'tbr' },
+      tabs.map(t => {
+        const active = pg === t.k || (!mainTabs.includes(pg) && t.k === 'sections');
+        return e('div', { key: t.k, className: 'tbi' + (active ? ' ac' : ''), onClick: () => setPg(t.k) },
+          e('span', { className: 'tbiic' }, t.e),
+          t.l
+        );
+      })
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(e(App));
+</script>
+</body>
+</html>
